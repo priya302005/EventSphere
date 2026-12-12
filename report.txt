@@ -2,20 +2,21 @@
 > test
 > node --import tsx --test test.ts
 
-✔ authentication and admin permissions (382.186226ms)
-✔ unique codes, filters and inventory (130.982292ms)
-✔ reject invalid quantities and prevent concurrent overselling (98.553597ms)
-✔ preserve price and return seats exactly once to the owner (67.711129ms)
-✔ block booking and cancellation after start (37.636278ms)
-✔ admin poster validation, persistence and replacement (66.924775ms)
-✔ checkout enforces ownership, amount, signature, capture and idempotency (3483.568532ms)
-✔ admin signup requires an invite and transactions are private (1410.543954ms)
-ℹ tests 8
+✔ authentication and admin permissions (285.933925ms)
+✔ unique codes, filters and inventory (115.497895ms)
+✔ reject invalid quantities and prevent concurrent overselling (65.25739ms)
+✔ preserve price and return seats exactly once to the owner (51.415191ms)
+✔ block booking and cancellation after start (28.111544ms)
+✔ admin poster validation, persistence and replacement (56.798185ms)
+✔ checkout enforces ownership, amount, signature, capture and idempotency (3655.654999ms)
+✔ admin signup requires an invite and transactions are private (748.306877ms)
+✔ event details and private PDF tickets with unique, revocable QR codes (204.274997ms)
+ℹ tests 9
 ℹ suites 0
-ℹ pass 8
+ℹ pass 9
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 12087.799051
-Chromium checks passed for attendee booking and cancellation, invited admin signup, login, access to the poster field, viewing another account’s cancellation, and mobile width. Earlier checkout testing used a simulated gateway.
+ℹ duration_ms 13494.911107
+Chromium checks passed for mobile event details, group booking, QR display, PDF download, decoding the rendered PDF and verification before and after cancellation. Legacy booking migration and restart passed. Payment tests use a simulated gateway.

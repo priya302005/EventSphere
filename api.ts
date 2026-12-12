@@ -44,14 +44,17 @@ export async function create(storage?: string) {
       const [u] = await query("select * from users where email=$1", [email]);
       if (!u || !(await bcrypt.compare(password, u.password)))
         fail(401, "Incorrect email or password");
-      res
-        .status(action === "register" ? 201 : 200)
-        .json({
-          email,
-          admin: u.admin,
-          token: jwt.sign({ id: u.id }, secret, { expiresIn: "12h" }),
-        });
+      res.status(action === "register" ? 201 : 200).json({
+        email,
+        admin: u.admin,
+        token: jwt.sign({ id: u.id }, secret, { expiresIn: "12h" }),
+      });
     });
+  app.get("/preview", async (req, res) =>
+    res.json(
+      await query("select * from events where starts>now() order by starts,id"),
+    ),
+  );
   app.use("/api", async (req, res, next) => {
     try {
       const token = jwt.verify(
@@ -180,23 +183,39 @@ export async function create(storage?: string) {
     )[0];
   });
   // bookings
- await query(`create table if not exists bookings(id serial primary key,owner integer references users,event integer references events,tickets integer,total bigint,booked timestamptz default now(),status text default 'confirmed')`)
- route('post','events/:id/book',false,async(id,{tickets},user)=>{
- if(!valid(tickets)||tickets<1)fail(400,'Choose a whole number of tickets above zero')
- const [booking]=await query(`with reserved as (
+  await query(
+    `create table if not exists bookings(id serial primary key,owner integer references users,event integer references events,tickets integer,total bigint,booked timestamptz default now(),status text default 'confirmed')`,
+  );
+  route("post", "events/:id/book", false, async (id, { tickets }, user) => {
+    if (!valid(tickets) || tickets < 1)
+      fail(400, "Choose a whole number of tickets above zero");
+    const [booking] = await query(
+      `with reserved as (
  update events set seats=seats-$2 where id=$1 and seats>=$2 and starts>now() returning id,price)
- insert into bookings(owner,event,tickets,total) select $3,id,$2,price::bigint*$2 from reserved returning *`,[id,tickets,user])
- return booking||fail(409,'Event started or insufficient seats')
- })
- route('get','bookings/me',false,(_,b,user)=>query('select b.*,e.starts,e.name,e.venue,e.category from bookings b join events e on e.id=b.event where owner=$1 order by b.id desc',[user]))
- route('post','bookings/:id/cancel',false,async(id,b,user)=>{
- const [record]=await query('select owner from bookings where id=$1',[id])
- if(record?.owner!==user)fail(403,'Only the booking owner can cancel')
- const [result]=await query(`with cancelled as (
+ insert into bookings(owner,event,tickets,total) select $3,id,$2,price::bigint*$2 from reserved returning *`,
+      [id, tickets, user],
+    );
+    return booking || fail(409, "Event started or insufficient seats");
+  });
+  route("get", "bookings/me", false, (_, b, user) =>
+    query(
+      "select b.*,e.starts,e.name,e.venue,e.category from bookings b join events e on e.id=b.event where owner=$1 order by b.id desc",
+      [user],
+    ),
+  );
+  route("post", "bookings/:id/cancel", false, async (id, b, user) => {
+    const [record] = await query("select owner from bookings where id=$1", [
+      id,
+    ]);
+    if (record?.owner !== user) fail(403, "Only the booking owner can cancel");
+    const [result] = await query(
+      `with cancelled as (
  update bookings b set status='cancelled' from events e where b.id=$1 and b.owner=$2 and b.event=e.id and e.starts>now() and b.status='confirmed' returning b.event,b.tickets)
- update events e set seats=seats+c.tickets from cancelled c where e.id=c.event returning e.seats`,[id,user])
- return result||fail(409,'Booking already cancelled or event started')
- })
+ update events e set seats=seats+c.tickets from cancelled c where e.id=c.event returning e.seats`,
+      [id, user],
+    );
+    return result || fail(409, "Booking already cancelled or event started");
+  });
   app.use((err: any, req, res, next) => {
     if (err.code === "23505")
       return res
@@ -205,15 +224,13 @@ export async function create(storage?: string) {
     if (err.code === "23503")
       return res.status(409).json({ error: "Event has booking history" });
     const status = err.status || (err.code?.startsWith("22") ? 400 : 500);
-    res
-      .status(status)
-      .json({
-        error: err.status
-          ? err.message
-          : status === 400
-            ? "Invalid value"
-            : "Server error",
-      });
+    res.status(status).json({
+      error: err.status
+        ? err.message
+        : status === 400
+          ? "Invalid value"
+          : "Server error",
+    });
   });
   return { app, db };
 }

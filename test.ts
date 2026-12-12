@@ -62,27 +62,30 @@ test("unique codes, filters and inventory", async () => {
   }).expect(200);
   assert.equal((await call("get", "events", user)).body[0].seats, 3);
 });
-test('reject invalid quantities and prevent concurrent overselling',async()=>{
- const book=tickets=>call('post','events/1/book',user,{tickets})
- for(const n of [0,-1,1.2,'1',4])assert.ok([400,409].includes((await book(n)).status))
- assert.equal((await call('get','events',user)).body[0].seats,3)
- const results=await Promise.all([book(2),book(2)])
- assert.deepEqual(results.map(r=>r.status).sort(),[200,409])
-})
-test('preserve price and return seats exactly once to the owner',async()=>{
- await call('put','events/1',other,{...event,price:300}).expect(200)
- const [b]=(await call('get','bookings/me',user)).body
- assert.equal(Number(b.total),25100)
- const cancel=token=>call('post','bookings/'+b.id+'/cancel',token)
- await cancel(other).expect(403)
- await cancel(user).expect(200)
- await cancel(user).expect(409)
- assert.equal((await call('get','events',user)).body[0].seats,3)
-})
-test('block booking and cancellation after start',async()=>{
- const b=(await call('post','events/1/book',user,{tickets:1}).expect(200)).body
- await db.query("update events set starts=now()-interval '1 hour'")
- await call('post','events/1/book',user,{tickets:1}).expect(409)
- await call('post','bookings/'+b.id+'/cancel',user).expect(409)
-})
-test.after(()=>db.close())
+test("reject invalid quantities and prevent concurrent overselling", async () => {
+  const book = (tickets) => call("post", "events/1/book", user, { tickets });
+  for (const n of [0, -1, 1.2, "1", 4])
+    assert.ok([400, 409].includes((await book(n)).status));
+  assert.equal((await call("get", "events", user)).body[0].seats, 3);
+  const results = await Promise.all([book(2), book(2)]);
+  assert.deepEqual(results.map((r) => r.status).sort(), [200, 409]);
+});
+test("preserve price and return seats exactly once to the owner", async () => {
+  await call("put", "events/1", other, { ...event, price: 300 }).expect(200);
+  const [b] = (await call("get", "bookings/me", user)).body;
+  assert.equal(Number(b.total), 25100);
+  const cancel = (token) => call("post", "bookings/" + b.id + "/cancel", token);
+  await cancel(other).expect(403);
+  await cancel(user).expect(200);
+  await cancel(user).expect(409);
+  assert.equal((await call("get", "events", user)).body[0].seats, 3);
+});
+test("block booking and cancellation after start", async () => {
+  const b = (
+    await call("post", "events/1/book", user, { tickets: 1 }).expect(200)
+  ).body;
+  await db.query("update events set starts=now()-interval '1 hour'");
+  await call("post", "events/1/book", user, { tickets: 1 }).expect(409);
+  await call("post", "bookings/" + b.id + "/cancel", user).expect(409);
+});
+test.after(() => db.close());

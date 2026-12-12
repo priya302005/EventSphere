@@ -1,3 +1,4 @@
+import { AuthPage, Ledger } from "./Portals.jsx";
 import { checkout, loadCheckout, poster } from "./checkout.js";
 import React, { useState as state, useEffect } from "react";
 import { createRoot } from "react-dom/client";
@@ -114,6 +115,10 @@ function App() {
     R("");
     setImage(e.poster || null);
     I(e);
+    if (name === "Sign in") {
+      location.hash = "/user/login";
+      return;
+    }
     M(name);
     N(1);
   }
@@ -168,7 +173,7 @@ function App() {
           }[k],
       ),
   );
-  const auth = ["Sign in", "Create account"].includes(modal);
+
   const edit = ["New event", "Edit event"].includes(modal);
   const path = "events/" + item.id;
   async function submit(ev) {
@@ -178,12 +183,6 @@ function App() {
     R("");
     const d = Object.fromEntries(new FormData(ev.target));
     try {
-      if (auth) {
-        session(
-          await api("auth/" + (modal === "Sign in" ? "login" : "register"), d),
-        );
-        return show(item.id ? "Book tickets" : "", item);
-      }
       if (modal === "Filters") F(d);
       if (edit)
         await api(
@@ -237,10 +236,40 @@ function App() {
       </label>
     );
   }
-  const nav = ["Discover", "My bookings", ...(user?.admin ? ["Manage"] : [])];
+  const [page, setPage] = state(location.hash);
+  useEffect(() => {
+    const change = () => {
+      setPage(location.hash);
+      window.scrollTo(0, 0);
+    };
+    window.addEventListener("hashchange", change);
+    return () => window.removeEventListener("hashchange", change);
+  }, []);
+  if (!user && /^#\/(user|admin)\/(signup|login)$/.test(page))
+    return (
+      <AuthPage
+        page={page}
+        key={page}
+        api={api}
+        done={(u) => {
+          session(u);
+          history.replaceState(null, "", location.pathname);
+          setPage("");
+          if (u.admin) {
+            show();
+            go("Manage");
+          } else show(item.id ? "Book tickets" : "", item);
+        }}
+      />
+    );
+  const nav = [
+    "Discover",
+    "My bookings",
+    ...(user?.admin ? ["Manage", "Transactions"] : []),
+  ];
   return (
     <>
-      <header>
+      <header className={user?.admin ? "staff" : ""}>
         <div className="wrap flex items-center gap-6">
           <button className="logo" onClick={() => go("Discover")}>
             <i />
@@ -256,6 +285,11 @@ function App() {
                 {t}
               </button>
             ))}
+            {!user && (
+              <a href="#/admin/login" onClick={() => I({})}>
+                Admin
+              </a>
+            )}
           </nav>
           <label className="search">
             <Search />
@@ -320,193 +354,203 @@ function App() {
           </>
         )}
         {error && !modal && <p role="alert">{error}</p>}
-        {tab === "Discover" && hero && !q && (
-          <section
-            style={{
-              backgroundImage:
-                "linear-gradient(90deg,#10082bf5,rgba(23,8,57,.62) 40%,transparent 80%),linear-gradient(0deg,#09001975,transparent 52%),url(" +
-                art(hero) +
-                ")",
-            }}
-          >
-            <small>
-              <Sparkles /> Featured event
-            </small>
-            <h1>{hero.name}</h1>
-            <div className="flex flex-wrap gap-x-6 gap-y-2">
-              <span>
-                <CalendarDays />
-                {when(hero)}
-              </span>
-              <span>
-                <MapPin />
-                {hero.venue}
-              </span>
-            </div>
-            <div className="flex items-center gap-5 mt-7">
-              <button className="primary" onClick={() => book(hero)}>
-                Book tickets <ArrowUpRight />
-              </button>
-              <strong>From {money(hero.price)}</strong>
-            </div>
-            <div className="slides">
-              {featured.map((f, i) => (
-                <button
-                  aria-label={"Slide " + (i + 1)}
-                  key={f.id}
-                  onClick={() => D(i)}
-                  className={idx % featured.length === i ? "on" : ""}
-                />
-              ))}
-            </div>
-            <aside>
-              {[-1, 1].map((n) => (
-                <button
-                  key={n}
-                  aria-label={n === 1 ? "Next" : "Previous"}
-                  onClick={() =>
-                    D((idx + n + featured.length) % featured.length)
-                  }
-                >
-                  {n === 1 ? <ChevronRight /> : <ChevronLeft />}
-                </button>
-              ))}
-            </aside>
-          </section>
-        )}
-        <div className="flex justify-between items-center">
-          <h2>
-            {tab === "Discover"
-              ? q
-                ? "Search results"
-                : "Upcoming events"
-              : tab}
-          </h2>
-          {tab === "Manage" && (
-            <button className="primary" onClick={() => show("New event")}>
-              Add event
-            </button>
-          )}
-        </div>
-        {tab !== "My bookings" && (
-          <div className="pills">
-            {Object.entries(categories).map(([c, Icon]) => (
-              <button
-                key={c}
-                className={cat === c ? "selected" : ""}
-                onClick={() => C(c)}
+        {tab === "Transactions" && user?.admin ? (
+          <Ledger api={api} money={money} tick={tick} />
+        ) : (
+          <>
+            {tab === "Discover" && hero && !q && (
+              <section
+                style={{
+                  backgroundImage:
+                    "linear-gradient(90deg,#10082bf5,rgba(23,8,57,.62) 40%,transparent 80%),linear-gradient(0deg,#09001975,transparent 52%),url(" +
+                    art(hero) +
+                    ")",
+                }}
               >
-                <Icon />
-                {c === "All" ? "All events" : c}
-              </button>
-            ))}
-            <button className="ml-auto" onClick={() => show("Filters")}>
-              <SlidersHorizontal /> Filters{" "}
-              {Object.values(filters).filter(Boolean).length || ""}
-            </button>
-          </div>
-        )}
-        <div className="cards">
-          {(tab === "My bookings" ? bookings : visible).map((e) => {
-            const ticket = !!e.status,
-              liked = saved.includes(e.id);
-            return (
-              <article key={e.id}>
-                <div
-                  className="photo"
-                  style={{ backgroundImage: "url(" + art(e) + ")" }}
-                >
-                  <div className="stamp">
-                    {date(e, { month: "short" })}
-                    <b>{date(e, { day: "2-digit" })}</b>
-                  </div>
-                  {!ticket && (
-                    <button
-                      aria-label="Save event"
-                      aria-pressed={liked}
-                      onClick={() => {
-                        const next = liked
-                          ? saved.filter((x) => x !== e.id)
-                          : [...saved, e.id];
-                        S(next);
-                        localStorage.saved = JSON.stringify(next);
-                      }}
-                    >
-                      <Heart fill={liked ? "#7544ed" : "none"} />
-                    </button>
-                  )}
-                </div>
-                <div className="info">
-                  <em>
-                    {ticket
-                      ? e.status[0].toUpperCase() + e.status.slice(1)
-                      : e.category}
-                  </em>
-                  <h3>{e.name}</h3>
-                  <p>
+                <small>
+                  <Sparkles /> Featured event
+                </small>
+                <h1>{hero.name}</h1>
+                <div className="flex flex-wrap gap-x-6 gap-y-2">
+                  <span>
                     <CalendarDays />
-                    {when(e)}
-                  </p>
-                  <p>
+                    {when(hero)}
+                  </span>
+                  <span>
                     <MapPin />
-                    {e.venue}
-                  </p>
-                  {ticket ? (
-                    <>
-                      <strong>
-                        {e.tickets} ticket(s) · {money(e.total)}
-                      </strong>
-                      {!started(e) && e.status === "confirmed" && (
+                    {hero.venue}
+                  </span>
+                </div>
+                <div className="flex items-center gap-5 mt-7">
+                  <button className="primary" onClick={() => book(hero)}>
+                    Book tickets <ArrowUpRight />
+                  </button>
+                  <strong>From {money(hero.price)}</strong>
+                </div>
+                <div className="slides">
+                  {featured.map((f, i) => (
+                    <button
+                      aria-label={"Slide " + (i + 1)}
+                      key={f.id}
+                      onClick={() => D(i)}
+                      className={idx % featured.length === i ? "on" : ""}
+                    />
+                  ))}
+                </div>
+                <aside>
+                  {[-1, 1].map((n) => (
+                    <button
+                      key={n}
+                      aria-label={n === 1 ? "Next" : "Previous"}
+                      onClick={() =>
+                        D((idx + n + featured.length) % featured.length)
+                      }
+                    >
+                      {n === 1 ? <ChevronRight /> : <ChevronLeft />}
+                    </button>
+                  ))}
+                </aside>
+              </section>
+            )}
+            <div className="flex justify-between items-center">
+              <h2>
+                {tab === "Discover"
+                  ? q
+                    ? "Search results"
+                    : "Upcoming events"
+                  : tab}
+              </h2>
+              {tab === "Manage" && (
+                <button className="primary" onClick={() => show("New event")}>
+                  Add event
+                </button>
+              )}
+            </div>
+            {tab !== "My bookings" && (
+              <div className="pills">
+                {Object.entries(categories).map(([c, Icon]) => (
+                  <button
+                    key={c}
+                    className={cat === c ? "selected" : ""}
+                    onClick={() => C(c)}
+                  >
+                    <Icon />
+                    {c === "All" ? "All events" : c}
+                  </button>
+                ))}
+                <button className="ml-auto" onClick={() => show("Filters")}>
+                  <SlidersHorizontal /> Filters{" "}
+                  {Object.values(filters).filter(Boolean).length || ""}
+                </button>
+              </div>
+            )}
+            <div className="cards">
+              {(tab === "My bookings" ? bookings : visible).map((e) => {
+                const ticket = !!e.status,
+                  liked = saved.includes(e.id);
+                return (
+                  <article key={e.id}>
+                    <div
+                      className="photo"
+                      style={{ backgroundImage: "url(" + art(e) + ")" }}
+                    >
+                      <div className="stamp">
+                        {date(e, { month: "short" })}
+                        <b>{date(e, { day: "2-digit" })}</b>
+                      </div>
+                      {!ticket && (
                         <button
-                          className="outline mt-3"
-                          onClick={() => show("Cancel booking", e)}
+                          aria-label="Save event"
+                          aria-pressed={liked}
+                          onClick={() => {
+                            const next = liked
+                              ? saved.filter((x) => x !== e.id)
+                              : [...saved, e.id];
+                            S(next);
+                            localStorage.saved = JSON.stringify(next);
+                          }}
                         >
-                          Cancel booking
+                          <Heart fill={liked ? "#7544ed" : "none"} />
                         </button>
                       )}
-                    </>
-                  ) : tab === "Manage" ? (
-                    <>
+                    </div>
+                    <div className="info">
+                      <em>
+                        {ticket
+                          ? e.status[0].toUpperCase() + e.status.slice(1)
+                          : e.category}
+                      </em>
+                      <h3>{e.name}</h3>
                       <p>
-                        {e.code} · {e.seats} seats · {money(e.price)}
+                        <CalendarDays />
+                        {when(e)}
                       </p>
-                      <div className="flex flex-wrap gap-3">
-                        {["Edit event", "Add seats", "Delete event"].map(
-                          (a) => (
-                            <button key={a} onClick={() => show(a, e)}>
-                              {a}
+                      <p>
+                        <MapPin />
+                        {e.venue}
+                      </p>
+                      {ticket ? (
+                        <>
+                          <strong>
+                            {e.tickets} ticket(s) · {money(e.total)}
+                          </strong>
+                          {!started(e) && e.status === "confirmed" && (
+                            <button
+                              className="outline mt-3"
+                              onClick={() => show("Cancel booking", e)}
+                            >
+                              Cancel booking
                             </button>
-                          ),
-                        )}
-                      </div>
-                    </>
-                  ) : (
-                    <footer>
-                      {money(e.price)}
-                      <button
-                        className="outline"
-                        disabled={!e.seats || started(e)}
-                        onClick={() => book(e)}
-                      >
-                        {started(e) ? "Started" : e.seats ? "Book" : "Sold out"}
-                      </button>
-                    </footer>
-                  )}
-                </div>
-              </article>
-            );
-          })}
-        </div>
-        {!(tab === "My bookings" ? bookings : visible).length && (
-          <div className="py-12 text-center">
-            Nothing here yet.
-            <button
-              className="outline mx-auto mt-4"
-              onClick={() => go("Discover")}
-            >
-              Browse all events
-            </button>
-          </div>
+                          )}
+                        </>
+                      ) : tab === "Manage" ? (
+                        <>
+                          <p>
+                            {e.code} · {e.seats} seats · {money(e.price)}
+                          </p>
+                          <div className="flex flex-wrap gap-3">
+                            {["Edit event", "Add seats", "Delete event"].map(
+                              (a) => (
+                                <button key={a} onClick={() => show(a, e)}>
+                                  {a}
+                                </button>
+                              ),
+                            )}
+                          </div>
+                        </>
+                      ) : (
+                        <footer>
+                          {money(e.price)}
+                          <button
+                            className="outline"
+                            disabled={!e.seats || started(e)}
+                            onClick={() => book(e)}
+                          >
+                            {started(e)
+                              ? "Started"
+                              : e.seats
+                                ? "Book"
+                                : "Sold out"}
+                          </button>
+                        </footer>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+            {!(tab === "My bookings" ? bookings : visible).length && (
+              <div className="py-12 text-center">
+                Nothing here yet.
+                <button
+                  className="outline mx-auto mt-4"
+                  onClick={() => go("Discover")}
+                >
+                  Browse all events
+                </button>
+              </div>
+            )}
+          </>
         )}
       </main>
       {modal && (
@@ -532,26 +576,6 @@ function App() {
                 <b>{item.name}</b>
                 <p>{when(item)} IST</p>
                 <p>{item.venue}</p>
-              </>
-            )}
-            {auth && (
-              <>
-                {field("email", "Email", "email")}
-                {field("password", "Password (8+ characters)", "password", "", {
-                  minLength: 8,
-                })}
-                <button
-                  type="button"
-                  className="active my-3"
-                  onClick={() =>
-                    show(
-                      modal === "Sign in" ? "Create account" : "Sign in",
-                      item,
-                    )
-                  }
-                >
-                  {modal === "Sign in" ? "Create account" : "Sign in"}
-                </button>
               </>
             )}
             {modal === "Filters" &&

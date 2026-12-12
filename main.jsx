@@ -34,7 +34,7 @@ const categories = {
 };
 const art = (e) =>
   "/" +
-  ([0, 6, 3, 2, 4, 5, 1, 7][e.code?.slice(2)] ??
+  ([0, 6, 3, 2, 4, 5, 1, 7][e.code?.slice(2) || -1] ??
     { Comedy: 6, Sports: 3, Theatre: 2, Conference: 4 }[e.category] ??
     0) +
   ".jpg";

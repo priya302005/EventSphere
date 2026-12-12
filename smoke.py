@@ -1,7 +1,7 @@
 from playwright.sync_api import sync_playwright
 import time
 with sync_playwright() as p:
- b=p.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
+ b=p.chromium.launch(executable_path=__import__('shutil').which('chromium'),args=['--no-sandbox'])
  page=b.new_page(viewport={'width':1440,'height':1000})
  page.set_default_timeout(5000)
  page.on("pageerror",lambda error:print(error))

@@ -1,3 +1,4 @@
+import { installTickets } from "./tickets.ts";
 import { configuration, payments } from "./payments.ts";
 import express from "express";
 import pg from "pg";
@@ -22,12 +23,20 @@ export async function create(
     `create table if not exists events(id serial primary key,code text unique,name text,venue text,category text,starts timestamptz,price integer check(price>=0),seats integer check(seats>=0))`,
   );
   await query("alter table events add column if not exists poster text");
-  const secret = process.env.JWT_SECRET || randomBytes(32);
   const app = express();
-  app.use(express.json({ limit: "1mb" }));
   const fail = (status: number, message: string): never => {
     throw Object.assign(new Error(message), { status });
   };
+  // bookings
+  await query(
+    `create table if not exists bookings(id serial primary key,owner integer references users,event integer references events,tickets integer,total bigint,booked timestamptz default now(),status text default 'confirmed')`,
+  );
+  await query("alter table events add column if not exists description text");
+  const mountDownloads = await installTickets(app, query, fail);
+  const secret = process.env.JWT_SECRET || randomBytes(32);
+
+  app.use(express.json({ limit: "1mb" }));
+
   for (const action of ["register", "login"])
     app.post("/api/auth/" + action, async (req, res) => {
       let { email, password } = req.body || {};
@@ -91,6 +100,7 @@ export async function create(
     if (!res.locals.user) fail(401, "Please sign in");
     next();
   });
+  mountDownloads();
   const route = (
     method: string,
     path: string,
@@ -180,6 +190,11 @@ export async function create(
           )
             fail(400, "Invalid JPEG poster");
         }
+        if (
+          b.description !== undefined &&
+          (typeof b.description !== "string" || b.description.length > 2500)
+        )
+          fail(400, "Description must be at most 2500 characters");
         const values = [
           b.code.trim().toUpperCase(),
           b.name,
@@ -189,13 +204,14 @@ export async function create(
           b.price,
           edit ? id : b.seats,
           b.poster ?? null,
+          b.description?.trim() ?? null,
           ...(edit ? [Object.hasOwn(b, "poster")] : []),
         ];
         return (
           await query(
             (edit
-              ? "update events set code=$1,name=$2,category=$3,venue=$4,starts=$5,price=$6,poster=case when $9 then $8 else poster end where id=$7"
-              : "insert into events(code,name,category,venue,starts,price,seats,poster) values($1,$2,$3,$4,$5,$6,$7,$8)") +
+              ? "update events set code=$1,name=$2,category=$3,venue=$4,starts=$5,price=$6,description=coalesce($9,description),poster=case when $10 then $8 else poster end where id=$7"
+              : "insert into events(code,name,category,venue,starts,price,seats,poster,description) values($1,$2,$3,$4,$5,$6,$7,$8,$9)") +
               " returning *",
             values,
           )
@@ -218,10 +234,6 @@ export async function create(
       ])
     )[0];
   });
-  // bookings
-  await query(
-    `create table if not exists bookings(id serial primary key,owner integer references users,event integer references events,tickets integer,total bigint,booked timestamptz default now(),status text default 'confirmed')`,
-  );
   const release = await payments(config, query, route, fail);
   route("post", "events/:id/book", false, async (id, { tickets }, user) => {
     if (!valid(tickets) || tickets < 1)

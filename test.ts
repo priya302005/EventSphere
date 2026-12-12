@@ -227,25 +227,33 @@ test("admin signup requires an invite and transactions are private", async () =>
   );
   assert.ok(history.every((t) => !("password" in t)));
 });
-test('event details and private PDF tickets with unique, revocable QR codes', async()=>{
- const data={...event,code:'LIVE',description:'Doors open at six.'}
- const e=(await call('post','events',other,data).expect(201)).body
- assert.equal(e.description,data.description)
- const reserve=async()=> (await call('post','events/'+e.id+'/book',user,{tickets:1}).expect(200)).body
- const a=await reserve(), b=await reserve()
- assert.match(a.ticket_key,/^[a-f0-9-]{36}$/)
- assert.notEqual(a.ticket_key,b.ticket_key)
- const path='bookings/'+a.id+'/ticket.pdf'
- await call('get',path).expect(401)
- await call('get',path,other).expect(404)
- const pdf=await call('get',path,user).expect('Content-Type',/pdf/).expect(200)
- assert.equal(pdf.body.subarray(0,4).toString(),'%PDF')
- const check=()=>api.get('/ticket/'+a.ticket_key)
- const info=(await check().expect(200)).body
- assert.equal(info.valid,true)
- assert.equal(info.owner,undefined)
- await call('post','bookings/'+a.id+'/cancel',user).expect(200)
- assert.equal((await check().expect(200)).body.valid,false)
- await call('get',path,user).expect(409)
- await api.get('/ticket/unknown').expect(404)
-})
+test("event details and private PDF tickets with unique, revocable QR codes", async () => {
+  const data = { ...event, code: "LIVE", description: "Doors open at six." };
+  const e = (await call("post", "events", other, data).expect(201)).body;
+  assert.equal(e.description, data.description);
+  const reserve = async () =>
+    (
+      await call("post", "events/" + e.id + "/book", user, {
+        tickets: 1,
+      }).expect(200)
+    ).body;
+  const a = await reserve(),
+    b = await reserve();
+  assert.match(a.ticket_key, /^[a-f0-9-]{36}$/);
+  assert.notEqual(a.ticket_key, b.ticket_key);
+  const path = "bookings/" + a.id + "/ticket.pdf";
+  await call("get", path).expect(401);
+  await call("get", path, other).expect(404);
+  const pdf = await call("get", path, user)
+    .expect("Content-Type", /pdf/)
+    .expect(200);
+  assert.equal(pdf.body.subarray(0, 4).toString(), "%PDF");
+  const check = () => api.get("/ticket/" + a.ticket_key);
+  const info = (await check().expect(200)).body;
+  assert.equal(info.valid, true);
+  assert.equal(info.owner, undefined);
+  await call("post", "bookings/" + a.id + "/cancel", user).expect(200);
+  assert.equal((await check().expect(200)).body.valid, false);
+  await call("get", path, user).expect(409);
+  await api.get("/ticket/unknown").expect(404);
+});

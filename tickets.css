@@ -1,0 +1,138 @@
+.back,
+.ticket-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.back,
+.detail-link,
+.ticket-actions button {
+  color: var(--accent);
+  font-weight: 700;
+  font-size: 14px;
+}
+.detail-link:hover,
+.hero-link:hover,
+.info h3 a:hover {
+  text-decoration: underline;
+}
+.hero-link {
+  font-weight: 650;
+}
+.back {
+  margin: 24px 0;
+  width: fit-content;
+}
+.detail-cover {
+  min-height: clamp(265px, 31vw, 420px);
+  border-radius: 26px;
+  display: flex;
+  flex-direction: column;
+  justify-content: end;
+  background-size: cover;
+  background-position: center;
+  padding: 5%;
+  color: white;
+}
+.detail-cover b {
+  background: #6137ce;
+  padding: 6px 14px;
+  border-radius: 24px;
+  width: fit-content;
+}
+.detail-cover h1 {
+  margin-bottom: 0;
+}
+.detail-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr);
+  gap: 6%;
+  margin: 32px 0 75px;
+  overflow-wrap: anywhere;
+}
+.detail-body h2 {
+  margin: 0 0 12px;
+}
+.detail-body h3 {
+  margin: 24px 0 12px;
+}
+.detail-body p {
+  white-space: pre-line;
+  font-size: 16px;
+  line-height: 1.65;
+}
+.pricebox,
+.verify {
+  background: white;
+  border: 1px solid #e2dbf4;
+  border-radius: 24px;
+  padding: 28px;
+  box-shadow: 0 10px 40px #3411710c;
+  height: fit-content;
+}
+.pricebox h3 {
+  margin: 7px 0;
+  font-size: 26px;
+}
+.pricebox button {
+  width: 100%;
+  margin: 23px 0 12px;
+}
+.pricebox p:last-child {
+  font-size: 13px;
+}
+.ticket-actions {
+  margin-top: 18px;
+  padding-top: 15px;
+  border-top: 1px dashed #cdc1ee;
+}
+.ticket-actions .primary {
+  color: white;
+  padding: 10px 14px;
+}
+.ticket-actions img {
+  width: 100%;
+  max-width: 290px;
+  margin: auto;
+}
+.verify {
+  margin: 10vh auto;
+  width: min(92%, 420px);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.verify > svg {
+  width: 58px;
+  height: 58px;
+  margin: 28px auto 0;
+}
+.verify h2 {
+  margin: 14px 0 20px;
+}
+.verify p {
+  justify-content: center;
+}
+.verify .back {
+  margin: 24px auto 0;
+}
+form textarea {
+  width: 100%;
+  border: 1px solid #ddd;
+  border-radius: 10px;
+  padding: 10px;
+  font-weight: 400;
+  margin-top: 5px;
+}
+@media (max-width: 760px) {
+  .detail-body {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+  .hero-link {
+    font-size: 12px;
+  }
+  .detail-cover h1 {
+    font-size: 36px;
+  }
+}

@@ -1,3 +1,4 @@
+import { Details, TicketActions, Verify } from "./Tickets.jsx";
 import { AuthPage, Ledger } from "./Portals.jsx";
 import { checkout, loadCheckout, poster } from "./checkout.js";
 import React, { useState as state, useEffect } from "react";
@@ -125,7 +126,12 @@ function App() {
   useEffect(() => {
     let active = true;
     api(user ? "events" : "preview")
-      .then((v) => active && E(v))
+      .then((v) => {
+        if (active) {
+          E(v);
+          ready(true);
+        }
+      })
       .catch((e) => R(e.message));
     if (user)
       api("bookings/me")
@@ -140,6 +146,7 @@ function App() {
     return () => clearInterval(timer);
   }, []);
   function go(t) {
+    if (location.hash.startsWith("#/events/")) location.hash = "/";
     if (t === "My bookings" && !user) return show("Sign in");
     T(t);
     Q("");
@@ -236,6 +243,7 @@ function App() {
       </label>
     );
   }
+  const [loaded, ready] = state(false);
   const [page, setPage] = state(location.hash);
   useEffect(() => {
     const change = () => {
@@ -262,6 +270,9 @@ function App() {
         }}
       />
     );
+  if (page.startsWith("#/verify/"))
+    return <Verify key={page} code={page.slice(9)} when={when} />;
+  const detail = page.match(/^#\/events\/(\d+)$/);
   const nav = [
     "Discover",
     "My bookings",
@@ -297,7 +308,7 @@ function App() {
               placeholder="Search events or venues"
               value={q}
               onChange={(e) => {
-                if (tab !== "Discover") go("Discover");
+                if (detail || tab !== "Discover") go("Discover");
                 Q(e.target.value);
               }}
             />
@@ -354,7 +365,17 @@ function App() {
           </>
         )}
         {error && !modal && <p role="alert">{error}</p>}
-        {tab === "Transactions" && user?.admin ? (
+        {detail ? (
+          <Details
+            loaded={loaded}
+            event={events.find((e) => e.id === Number(detail[1]))}
+            art={art}
+            when={when}
+            money={money}
+            started={started}
+            book={book}
+          />
+        ) : tab === "Transactions" && user?.admin ? (
           <Ledger api={api} money={money} tick={tick} />
         ) : (
           <>
@@ -370,7 +391,9 @@ function App() {
                 <small>
                   <Sparkles /> Featured event
                 </small>
-                <h1>{hero.name}</h1>
+                <h1>
+                  <a href={"#/events/" + hero.id}>{hero.name}</a>
+                </h1>
                 <div className="flex flex-wrap gap-x-6 gap-y-2">
                   <span>
                     <CalendarDays />
@@ -385,7 +408,9 @@ function App() {
                   <button className="primary" onClick={() => book(hero)}>
                     Book tickets <ArrowUpRight />
                   </button>
-                  <strong>From {money(hero.price)}</strong>
+                  <a className="hero-link" href={"#/events/" + hero.id}>
+                    View details · {money(hero.price)}
+                  </a>
                 </div>
                 <div className="slides">
                   {featured.map((f, i) => (
@@ -480,7 +505,13 @@ function App() {
                           ? e.status[0].toUpperCase() + e.status.slice(1)
                           : e.category}
                       </em>
-                      <h3>{e.name}</h3>
+                      <h3>
+                        {ticket ? (
+                          e.name
+                        ) : (
+                          <a href={"#/events/" + e.id}>{e.name}</a>
+                        )}
+                      </h3>
                       <p>
                         <CalendarDays />
                         {when(e)}
@@ -494,6 +525,9 @@ function App() {
                           <strong>
                             {e.tickets} ticket(s) · {money(e.total)}
                           </strong>
+                          {e.status === "confirmed" && !started(e) && (
+                            <TicketActions token={user.token} booking={e} />
+                          )}
                           {!started(e) && e.status === "confirmed" && (
                             <button
                               className="outline mt-3"
@@ -521,6 +555,9 @@ function App() {
                       ) : (
                         <footer>
                           {money(e.price)}
+                          <a className="detail-link" href={"#/events/" + e.id}>
+                            Details
+                          </a>
                           <button
                             className="outline"
                             disabled={!e.seats || started(e)}
@@ -647,6 +684,16 @@ function App() {
                 {["name", "code", "venue"].map((k) => (
                   <div key={k}>{field(k, k, "text", item[k])}</div>
                 ))}
+                <label>
+                  Description
+                  <textarea
+                    name="description"
+                    rows={4}
+                    maxLength={2500}
+                    defaultValue={item.description || ""}
+                    placeholder="Lineup, doors, accessibility and other event details"
+                  />
+                </label>
                 <label>
                   Category
                   <select name="category" defaultValue={item.category}>

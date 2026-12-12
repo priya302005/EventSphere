@@ -21,7 +21,7 @@ export async function installTickets(app, query, fail) {
     if (!row) fail(404, "Unknown ticket");
     res.json(row);
   });
-  // Mounted before the API guard so a phone can verify the opaque ticket link.
+  // Mount the owner-only download routes after the authentication middleware.
   return () => {
     for (const extension of ["pdf", "png"])
       app.get("/api/bookings/:id/ticket." + extension, async (req, res) => {

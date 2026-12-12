@@ -74,3 +74,15 @@ Manage → Add event includes the poster upload. Transactions lists all EventSph
 
 ![Admin login](admin-login.png)
 ![Transaction history with sample data](transactions.png)
+
+## Event details and admission passes
+
+Select Details on an event card, or open its title, for a dedicated page with directions, IST start time, availability and booking. Admins can add a description of up to 2,500 characters when creating or editing events.
+
+![Event details](event-details.png)
+
+My bookings offers Show QR and Download PDF for confirmed upcoming bookings. Each booking has one private link covering its entire group. Keep the code private. Anyone with it can see event details, ticket count, booking number and current validity. Cancellation or event start invalidates the pass, including previously downloaded copies. Verification checks status and does not record entry or prevent repeated scans.
+
+The default QR link uses the local server on 127.0.0.1. For phone scanning, set PUBLIC_URL in .env to your reachable EventSphere origin, preferably an HTTPS deployment. Restart and download tickets again after changing the address. For temporary testing on a trusted home network, set HOST=0.0.0.0 and PUBLIC_URL=http://YOUR_PC_LAN_IP:3000, substituting your computer's LAN address. This makes the app reachable to other devices on that network. Restore the defaults after testing.
+
+Codex implemented the event details and ticket features and tested browser downloads and QR verification with sample data.

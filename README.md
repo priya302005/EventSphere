@@ -41,3 +41,13 @@ Run `npm.cmd test` for the isolated Supertest suite. For the optional browser te
 OpenAI ChatGPT and Codex helped interpret the assessment, plan the stack and build the application. Codex generated the implementation, database queries, UI, tests, documentation and Git commits. It ran the test suite and inspected the rendered discovery page. The initial failing booking tests provided concrete checks for overbooking and duplicate cancellation. The automated checks covered the main booking flow but left Windows setup, external PostgreSQL and the admin browser flow for further review. AI assistance accelerated implementation and made those verification gaps important to track.
 
 See [prompts](prompts/) for the assessment conversation archive status.
+
+## Razorpay test checkout and event posters
+
+After registering an account, stop the app and create a local .env next to package.json. Set ADMIN_EMAIL to your registered email. Restart and sign in again. Under Manage, use Add event or Edit event to preview, replace or remove a JPEG, PNG or WebP up to 5 MB. The browser compresses it to JPEG and the database stores it with the event. No image service is needed.
+
+For optional test payments, set RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET in .env with a fresh test pair. Never commit keys. Restart the app. Enable automatic payment capture in Razorpay. Use only test instruments. Leave both entries empty to use the original local booking flow. Free events skip payment. Paid orders require at least ₹1.
+
+The server creates INR orders and holds seats for ten minutes. Subsequent requests release expired holds. Confirmation requires the owner's signed callback and a captured Razorpay payment matching the order and total. If verification fails, keep the tab open and retry verification before paying again. If checkout expires or the tab closes after payment, check the dashboard manually. This demo has no background webhook reconciliation or automatic refunds. Cancellation only restores inventory. Do not use for live transactions.
+
+Codex implemented these additions and tested with simulated gateway responses. Real provider checkout requires local credentials. Redact credentials from the assessment conversation export.

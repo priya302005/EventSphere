@@ -4,3 +4,6 @@ dist/
 *.db*
 data/
 public/app.css
+
+.env.*
+!.env.example

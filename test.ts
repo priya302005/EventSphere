@@ -145,6 +145,11 @@ test("checkout enforces ownership, amount, signature, capture and idempotency", 
         .set("Authorization", "Bearer " + t)
         .send(data);
     await post("events/1/book", { tickets: 2 }).expect(402);
+    await post("events/1/order", { tickets: 3 }).expect(200);
+    await post("events/1/order", { tickets: 1 }).expect(409);
+    await service.db.query(
+      "update holds set expires=now()-interval '1 minute'",
+    );
     const order = (
       await post("events/1/order", { tickets: 2, amount: 1 }).expect(200)
     ).body;

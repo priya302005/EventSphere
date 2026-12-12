@@ -1,0 +1,17 @@
+
+> test
+> node --test test.ts
+
+✔ authentication and admin permissions (241.703615ms)
+✔ unique codes, filters and inventory (54.219701ms)
+✔ reject invalid quantities and prevent concurrent overselling (67.299277ms)
+✔ preserve price and return seats exactly once to the owner (32.278209ms)
+✔ block booking and cancellation after start (13.34037ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5634.096375

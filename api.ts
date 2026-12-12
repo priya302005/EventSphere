@@ -180,6 +180,23 @@ export async function create(storage?: string) {
     )[0];
   });
   // bookings
+ await query(`create table if not exists bookings(id serial primary key,owner integer references users,event integer references events,tickets integer,total bigint,booked timestamptz default now(),status text default 'confirmed')`)
+ route('post','events/:id/book',false,async(id,{tickets},user)=>{
+ if(!valid(tickets)||tickets<1)fail(400,'Choose a whole number of tickets above zero')
+ const [booking]=await query(`with reserved as (
+ update events set seats=seats-$2 where id=$1 and seats>=$2 and starts>now() returning id,price)
+ insert into bookings(owner,event,tickets,total) select $3,id,$2,price::bigint*$2 from reserved returning *`,[id,tickets,user])
+ return booking||fail(409,'Event started or insufficient seats')
+ })
+ route('get','bookings/me',false,(_,b,user)=>query('select b.*,e.starts,e.name,e.venue,e.category from bookings b join events e on e.id=b.event where owner=$1 order by b.id desc',[user]))
+ route('post','bookings/:id/cancel',false,async(id,b,user)=>{
+ const [record]=await query('select owner from bookings where id=$1',[id])
+ if(record?.owner!==user)fail(403,'Only the booking owner can cancel')
+ const [result]=await query(`with cancelled as (
+ update bookings b set status='cancelled' from events e where b.id=$1 and b.owner=$2 and b.event=e.id and e.starts>now() and b.status='confirmed' returning b.event,b.tickets)
+ update events e set seats=seats+c.tickets from cancelled c where e.id=c.event returning e.seats`,[id,user])
+ return result||fail(409,'Booking already cancelled or event started')
+ })
   app.use((err: any, req, res, next) => {
     if (err.code === "23505")
       return res

@@ -1,0 +1,43 @@
+# EventSphere
+
+Discover live events in India, reserve tickets, review bookings and cancel before showtime. EventSphere uses React, Tailwind CSS, Vite, Express, Node.js TypeScript and PostgreSQL. Prices display in INR and event times use IST. Demo listings are fictional. Photographs come from Unsplash.
+
+## Windows quick start
+
+Install Node.js 24 LTS and Git for Windows. Open PowerShell in the project folder.
+
+```powershell
+npm.cmd ci
+npm.cmd run build
+npm.cmd start
+```
+
+Open http://127.0.0.1:3000. Express serves the compiled React app and API together. Rebuild after frontend changes. Press Ctrl+C to stop. The default embedded PostgreSQL engine (PGlite) writes to data/ and supports one server process. First launch seeds eight events. For a separate PostgreSQL server, set DATABASE_URL to a PostgreSQL connection string in a local .env before launch. Use a dedicated empty database. Set SEED=false to skip demo data. Set JWT_SECRET to a long random secret to retain sessions across restarts. Keep .env private.
+
+## Try it
+
+Select Book tickets, choose Create account, register and confirm a quantity. My bookings shows the saved total and cancellation status. Saved hearts are local to this browser. The public /preview catalog supports guest browsing. All /api event and booking routes require a bearer token issued by /api/auth/register or /api/auth/login.
+
+To try admin tools locally, first register your own account. Stop the server. Run these commands with your registered email.
+
+```powershell
+$env:ADMIN_EMAIL = "your-email@example.com"
+npm.cmd start
+```
+
+Sign in again and open Manage. The promotion persists. Use only trusted registered accounts. Events with booking history cannot be deleted. Edit changes metadata and price. Add seats increases inventory separately.
+
+## Design and verification
+
+The API stores prices as integer paise. A conditional PostgreSQL update and booking insert share one statement. If another request takes the last seats first, the update returns no rows and no booking is inserted. A cancellation changes only a confirmed booking and returns seats in the same statement. Total price remains fixed even if an admin later edits the price.
+
+Run `npm.cmd test` for the isolated Supertest suite. For the optional browser test, start a fresh seeded app on port 3000, then run `python -m pip install playwright`, `python -m playwright install chromium` and `python smoke.py` in another terminal. This creates a test account and a cancelled booking. See [recorded results](report.txt). Tested on Linux using embedded PostgreSQL and Chromium.
+
+![Event discovery](discover.png)
+![Booking confirmation](booking.png)
+
+## My AI Usage
+
+OpenAI ChatGPT and Codex helped interpret the assessment, plan the stack and build the application. Codex generated the implementation, database queries, UI, tests, documentation and Git commits. It ran the test suite and inspected the rendered discovery page. The initial failing booking tests provided concrete checks for overbooking and duplicate cancellation. The automated checks covered the main booking flow but left Windows setup, external PostgreSQL and the admin browser flow for further review. AI assistance accelerated implementation and made those verification gaps important to track.
+
+See [prompts](prompts/) for the assessment conversation archive status.

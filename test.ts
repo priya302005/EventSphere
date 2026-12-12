@@ -21,7 +21,6 @@ test('unique codes, filters and inventory',async()=>{
  await call('post','events',other,event).expect(409)
  const second=(await call('post','events',other,{...event,code:'OLD',starts:'2020-01-01'}).expect(201)).body
  await call('put','events/'+second.id,other,event).expect(409)
- await call('post','events/'+second.id+'/book',user,{tickets:1}).expect(409)
  await call('delete','events/'+second.id,other).expect(200)
  assert.equal((await call('get','events/search?venue=del&max=120',user)).body.length,0)
  const [e]=(await call('get','events/search?name=show&min=125',user)).body

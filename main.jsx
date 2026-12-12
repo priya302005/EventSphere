@@ -1,3 +1,4 @@
+import { checkout, loadCheckout, poster } from "./checkout.js";
 import React, { useState as state, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import "@fontsource-variable/dm-sans";
@@ -33,11 +34,12 @@ const categories = {
   Conference: Users,
 };
 const art = (e) =>
+  e.poster ||
   "/" +
-  ([0, 6, 3, 2, 4, 5, 1, 7][e.code?.slice(2) || -1] ??
-    { Comedy: 6, Sports: 3, Theatre: 2, Conference: 4 }[e.category] ??
-    0) +
-  ".jpg";
+    ([0, 6, 3, 2, 4, 5, 1, 7][e.code?.slice(2) || -1] ??
+      { Comedy: 6, Sports: 3, Theatre: 2, Conference: 4 }[e.category] ??
+      0) +
+    ".jpg";
 const money = (n) => "₹" + (n / 100).toLocaleString("en-IN");
 const date = (e, opts) =>
   new Date(e.starts).toLocaleString("en-IN", {
@@ -92,8 +94,25 @@ function App() {
     if (!res.ok) throw Error(data.error);
     return data;
   }
+  const [paid, setPaid] = state(false),
+    [image, setImage] = state(null);
+  const pendingKey = "pending:" + user?.email;
+  const pending = sessionStorage.getItem(pendingKey);
+  useEffect(() => {
+    if (user)
+      api("payments/config")
+        .then((c) => setPaid(c.enabled))
+        .catch((e) => R(e.message));
+  }, [user]);
+  async function verify(proof) {
+    await api("payments/verify", proof);
+    sessionStorage.removeItem(pendingKey);
+    go("My bookings");
+    K((x) => x + 1);
+  }
   function show(name = "", e = {}) {
     R("");
+    setImage(e.poster || null);
     I(e);
     M(name);
     N(1);
@@ -171,6 +190,7 @@ function App() {
           item.id ? path : "events",
           {
             ...d,
+            poster: image,
             starts: d.starts + "+05:30",
             seats: Number(d.seats),
             price: Math.round(d.price * 100),
@@ -181,7 +201,16 @@ function App() {
       if (modal === "Add seats")
         await api(path + "/add-seats", { seats: Number(d.seats) });
       if (modal === "Book tickets") {
-        await api(path + "/book", { tickets: count });
+        if (pending)
+          throw Error("Retry your previous payment verification first.");
+        if (item.price > 0 && (await api("payments/config")).enabled) {
+          await loadCheckout();
+          const order = await api(path + "/order", { tickets: count });
+          M("");
+          const proof = await checkout(order, user.email);
+          sessionStorage.setItem(pendingKey, JSON.stringify(proof));
+          await verify(proof);
+        } else await api(path + "/book", { tickets: count });
         go("My bookings");
       }
       if (modal === "Cancel booking")
@@ -262,6 +291,34 @@ function App() {
         </div>
       </header>
       <main className="wrap">
+        {user && pending && (
+          <>
+            <button
+              className="outline my-3"
+              onClick={() =>
+                verify(JSON.parse(pending)).catch((e) => R(e.message))
+              }
+            >
+              Retry payment verification ·{" "}
+              {JSON.parse(pending).razorpay_payment_id}
+            </button>
+            <button
+              onClick={() => {
+                if (
+                  confirm(
+                    "Only clear after checking payment status. This removes the saved verification details.",
+                  )
+                ) {
+                  sessionStorage.removeItem(pendingKey);
+                  R("");
+                  K((x) => x + 1);
+                }
+              }}
+            >
+              Clear saved test payment
+            </button>
+          </>
+        )}
         {error && !modal && <p role="alert">{error}</p>}
         {tab === "Discover" && hero && !q && (
           <section
@@ -457,12 +514,13 @@ function App() {
           ref={(el) => {
             if (el && !el.open) el.showModal();
           }}
-          onCancel={() => show()}
+          onCancel={(ev) => (busy ? ev.preventDefault() : show())}
         >
           <form key={modal} onSubmit={submit}>
             <button
               type="button"
               className="float-right"
+              disabled={busy}
               aria-label="Close"
               onClick={() => show()}
             >
@@ -526,6 +584,42 @@ function App() {
             )}
             {edit && (
               <>
+                <label>
+                  Event poster · up to 5 MB
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={async (ev) => {
+                      const file = ev.target.files[0];
+                      if (!file) return;
+                      L(true);
+                      R("");
+                      try {
+                        setImage(await poster(file));
+                      } catch (e) {
+                        R(e.message);
+                      } finally {
+                        L(false);
+                      }
+                    }}
+                  />
+                </label>
+                {image && (
+                  <>
+                    <img
+                      src={image}
+                      className="w-full h-32 object-cover rounded-xl"
+                      alt="Event poster preview"
+                    />
+                    <button
+                      type="button"
+                      className="active my-2"
+                      onClick={() => setImage(null)}
+                    >
+                      Remove poster
+                    </button>
+                  </>
+                )}
                 {["name", "code", "venue"].map((k) => (
                   <div key={k}>{field(k, k, "text", item[k])}</div>
                 ))}
@@ -585,11 +679,25 @@ function App() {
                 </footer>
               </>
             )}
+            {modal === "Book tickets" && paid && item.price > 0 && (
+              <p>
+                Test mode · Seats held for 10 minutes. No real money is charged.
+              </p>
+            )}
+            {item.payment_id && (
+              <p>
+                Test payment · Cancellation releases seats only. No refund is
+                issued.
+              </p>
+            )}
             {error && <p role="alert">{error}</p>}
             <button className="primary w-full mt-4" disabled={busy}>
               {{
                 "Cancel booking": "Yes, cancel",
-                "Book tickets": "Confirm booking",
+                "Book tickets":
+                  paid && item.price > 0
+                    ? "Pay with Razorpay · Test"
+                    : "Confirm booking",
                 "Create account": "Register",
                 Filters: "Apply filters",
                 "New event": "Create event",

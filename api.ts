@@ -5,7 +5,11 @@ import { PGlite } from "@electric-sql/pglite";
 import jwt from "jsonwebtoken";
 import bcrypt from "bcryptjs";
 import { randomBytes } from "node:crypto";
-export async function create(storage?: string, config = configuration()) {
+export async function create(
+  storage?: string,
+  config = configuration(),
+  invite = process.env.ADMIN_INVITE_CODE,
+) {
   const db: any = storage?.startsWith("postgres")
     ? new pg.Pool({ connectionString: storage })
     : new PGlite(storage);
@@ -36,16 +40,28 @@ export async function create(storage?: string, config = configuration()) {
         Buffer.byteLength(password) > 72
       )
         fail(400, "Check your email and password");
+      const admin = req.body.portal === "admin";
       if (action === "register") {
+        if (
+          admin &&
+          (!invite || invite.length < 16 || req.body.invite !== invite)
+        )
+          fail(403, "A valid administrator invitation is required");
+        if (!admin && email === process.env.ADMIN_EMAIL?.trim().toLowerCase())
+          fail(403, "This address is reserved for the admin portal");
         if (password.length < 8) fail(400, "Use at least 8 characters");
-        await query("insert into users(email,password) values($1,$2)", [
-          email,
-          await bcrypt.hash(password, 10),
-        ]);
+        await query(
+          "insert into users(email,password,admin) values($1,$2,$3)",
+          [email, await bcrypt.hash(password, 10), admin],
+        );
       }
       const [u] = await query("select * from users where email=$1", [email]);
       if (!u || !(await bcrypt.compare(password, u.password)))
         fail(401, "Incorrect email or password");
+      if (admin && !u.admin)
+        fail(403, "Use the attendee sign-in for this account");
+      if (req.body.portal === "user" && u.admin)
+        fail(403, "Use the admin sign-in for this account");
       res.status(action === "register" ? 201 : 200).json({
         email,
         admin: u.admin,

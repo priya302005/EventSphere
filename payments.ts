@@ -32,8 +32,23 @@ export async function payments(config, query, route, fail) {
   await query(
     `create table if not exists holds(id text primary key,owner int references users,event int references events,tickets int,total int,expires timestamptz default now()+interval '10 minutes')`,
   );
+  await query(
+    "create table if not exists expired_orders (id text, email text,name text,tickets int,total int,expires timestamptz)",
+  );
+  route("get", "admin/transactions", true, () =>
+    query(`
+    select b.id, u.email,e.name,b.tickets,b.total,b.booked,b.status,b.order_id,b.payment_id
+    from bookings b join users u on u.id=b.owner join events e on e.id=b.event
+    union all
+    select null,u.email,e.name,h.tickets,h.total,h.expires-interval '10 minutes','pending',h.id,null
+    from holds h join users u on u.id=h.owner join events e on e.id=h.event
+    union all
+    select null,email,name,tickets,total,expires-interval '10 minutes','expired',id,null from expired_orders
+    order by booked desc`),
+  );
   const release = async () =>
-    query(`with expired as (delete from holds where expires<=now() returning event,tickets),
+    query(`with expired as (delete from holds where expires<=now() returning *),
+ archived as (insert into expired_orders select h.id,u.email,e.name,h.tickets,h.total,h.expires from expired h join users u on u.id=h.owner join events e on e.id=h.event),
  restored as (select event,sum(tickets) as n from expired group by event)
  update events set seats=seats+r.n from restored r where events.id=r.event`);
   route("get", "payments/config", false, () => ({ enabled: !!config }));

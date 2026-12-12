@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import request from "supertest";
 import { create } from "./api.ts";
-const { app, db } = await create(undefined,null,"test-invite-123456789");
+const { app, db } = await create(undefined, null, "test-invite-123456789");
 const api = request(app);
 const call = (method, path, token = "", data = {}) =>
   api[method]("/api/" + path)
@@ -168,10 +168,17 @@ test("checkout enforces ownership, amount, signature, capture and idempotency", 
     amount = 4000;
     await post("payments/verify", proof).expect(200);
     await post("payments/verify", proof).expect(200);
-    await service.db.query("update users set admin=true where email='other@test.in'")
-    const log=(await client.get('/api/admin/transactions').set('Authorization','Bearer '+stranger).expect(200)).body
-    assert.ok(log.some(t=>t.payment_id==='pay_123'&&t.total==4000))
-    assert.ok(log.some(t=>t.status==='expired'))
+    await service.db.query(
+      "update users set admin=true where email='other@test.in'",
+    );
+    const log = (
+      await client
+        .get("/api/admin/transactions")
+        .set("Authorization", "Bearer " + stranger)
+        .expect(200)
+    ).body;
+    assert.ok(log.some((t) => t.payment_id === "pay_123" && t.total == 4000));
+    assert.ok(log.some((t) => t.status === "expired"));
 
     assert.equal(
       (await service.db.query("select * from bookings")).rows.length,
@@ -185,18 +192,38 @@ test("checkout enforces ownership, amount, signature, capture and idempotency", 
     await service.db.close();
   }
 });
-test('admin signup requires an invite and transactions are private',async()=>{
- const account={email:'manager@test.in',password:'testPassword',portal:'admin'}
- await call('post','auth/register','',account).expect(403)
- await call('post','auth/register','',{...account,invite:'wrong'}).expect(403)
- await call('post','auth/register','',{...account,invite:'test-invite-123456789'}).expect(201)
- const result=await call('post','auth/login','',account).expect(200)
- assert.equal(result.body.admin,true)
- await call('post','auth/login','',{...account,portal:'user'}).expect(403)
- await call('post','auth/login','',{...account,email:'a@test.in',password:'password1'}).expect(403)
- await call('get','admin/transactions').expect(401)
- await call('get','admin/transactions',user).expect(403)
- const history=(await call('get','admin/transactions',result.body.token).expect(200)).body
- assert.ok(history.some(t=>t.email==='a@test.in'&&t.status==='cancelled'))
- assert.ok(history.every(t=>!('password' in t)))
-})
+test("admin signup requires an invite and transactions are private", async () => {
+  const account = {
+    email: "manager@test.in",
+    password: "testPassword",
+    portal: "admin",
+  };
+  await call("post", "auth/register", "", account).expect(403);
+  await call("post", "auth/register", "", {
+    ...account,
+    invite: "wrong",
+  }).expect(403);
+  await call("post", "auth/register", "", {
+    ...account,
+    invite: "test-invite-123456789",
+  }).expect(201);
+  const result = await call("post", "auth/login", "", account).expect(200);
+  assert.equal(result.body.admin, true);
+  await call("post", "auth/login", "", { ...account, portal: "user" }).expect(
+    403,
+  );
+  await call("post", "auth/login", "", {
+    ...account,
+    email: "a@test.in",
+    password: "password1",
+  }).expect(403);
+  await call("get", "admin/transactions").expect(401);
+  await call("get", "admin/transactions", user).expect(403);
+  const history = (
+    await call("get", "admin/transactions", result.body.token).expect(200)
+  ).body;
+  assert.ok(
+    history.some((t) => t.email === "a@test.in" && t.status === "cancelled"),
+  );
+  assert.ok(history.every((t) => !("password" in t)));
+});

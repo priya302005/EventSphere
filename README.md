@@ -38,7 +38,7 @@ Run `npm.cmd test` for the isolated Supertest suite. For the optional browser te
 
 ## My AI Usage
 
-OpenAI ChatGPT and Codex helped interpret the assessment, plan the stack and build the application. Codex generated the implementation, database queries, UI, tests, documentation and Git commits. It ran the test suite and inspected the rendered discovery page. The initial failing booking tests provided concrete checks for overbooking and duplicate cancellation. The automated checks covered the main booking flow but left Windows setup, external PostgreSQL and the admin browser flow for further review. AI assistance accelerated implementation and made those verification gaps important to track.
+OpenAI ChatGPT and Codex helped interpret the assessment, plan the stack and build the application. Codex generated the implementation, database queries, UI, tests, documentation and Git commits. It ran the test suite and inspected the rendered discovery page. The initial failing booking tests provided concrete checks for overbooking and duplicate cancellation. The automated checks covered the main booking flow but left Windows setup and external PostgreSQL for further review. Codex also implemented separate account pages and tested admin registration, sign-in and transaction access in Chromium. AI assistance accelerated implementation and made those verification gaps important to track.
 
 See [prompts](prompts/) for the assessment conversation archive status.
 
@@ -51,3 +51,26 @@ For optional test payments, set RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET in .env 
 The server creates INR orders and holds seats for ten minutes. Subsequent requests release expired holds. Confirmation requires the owner's signed callback and a captured Razorpay payment matching the order and total. If verification fails, keep the tab open and retry verification before paying again. If checkout expires or the tab closes after payment, check the dashboard manually. This demo has no background webhook reconciliation or automatic refunds. Cancellation only restores inventory. Do not use for live transactions.
 
 Codex implemented these additions and tested with simulated gateway responses. Real provider checkout requires local credentials. Redact credentials from the assessment conversation export.
+
+## Account pages and transaction history
+
+When signed out, select **Sign in** for attendees or **Admin** for organizers. Each page has a Create account link. Existing admins can sign in without an invitation. Use the sign-out icon if you are switching roles.
+
+| Account | Sign in | Register |
+|---|---|---|
+| Attendee | /#/user/login | /#/user/signup |
+| Admin | /#/admin/login | /#/admin/signup |
+
+For a new admin on Windows, run this once in the project directory to print a random invitation setting.
+
+```cmd
+node -e "console.log('ADMIN_INVITE_CODE='+require('crypto').randomBytes(24).toString('hex'))"
+notepad .env
+```
+
+Paste the printed line into .env, replacing any existing ADMIN_INVITE_CODE line. Keep your other settings. Restart the server. Open Admin → Create account and enter only the value after the equals sign in the invitation field. Use a new email. To disable new invitations, remove the setting and restart. The invitation is reusable until then. Keep it private. Existing registered accounts can also be promoted by the local server owner via ADMIN_EMAIL as described above. Only use a trusted, verified account for this setting.
+
+Manage → Add event includes the poster upload. Transactions lists all EventSphere bookings and active holds, with newly expired holds archived from this version onward. Search by attendee email, event, payment or order ID and filter by status. A cancelled booking may still show a captured test payment. For gateway-only failed attempts, refunds or settlements, consult Razorpay. Previously deleted expired orders cannot be reconstructed.
+
+![Admin login](admin-login.png)
+![Transaction history with sample data](transactions.png)

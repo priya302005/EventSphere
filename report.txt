@@ -2,19 +2,20 @@
 > test
 > node --import tsx --test test.ts
 
-✔ authentication and admin permissions (379.778513ms)
-✔ unique codes, filters and inventory (73.689498ms)
-✔ reject invalid quantities and prevent concurrent overselling (45.027459ms)
-✔ preserve price and return seats exactly once to the owner (40.439542ms)
-✔ block booking and cancellation after start (19.658347ms)
-✔ admin poster validation, persistence and replacement (35.715261ms)
-✔ checkout enforces ownership, amount, signature, capture and idempotency (2728.20029ms)
-ℹ tests 7
+✔ authentication and admin permissions (382.186226ms)
+✔ unique codes, filters and inventory (130.982292ms)
+✔ reject invalid quantities and prevent concurrent overselling (98.553597ms)
+✔ preserve price and return seats exactly once to the owner (67.711129ms)
+✔ block booking and cancellation after start (37.636278ms)
+✔ admin poster validation, persistence and replacement (66.924775ms)
+✔ checkout enforces ownership, amount, signature, capture and idempotency (3483.568532ms)
+✔ admin signup requires an invite and transactions are private (1410.543954ms)
+ℹ tests 8
 ℹ suites 0
-ℹ pass 7
+ℹ pass 8
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 9019.50844
-Chromium smoke test passed for admin JPEG upload and simulated Razorpay checkout.
+ℹ duration_ms 12087.799051
+Chromium checks passed for attendee booking and cancellation, invited admin signup, login, access to the poster field, viewing another account’s cancellation, and mobile width. Earlier checkout testing used a simulated gateway.

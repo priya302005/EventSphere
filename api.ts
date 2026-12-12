@@ -1,10 +1,11 @@
+import { configuration, payments } from "./payments.ts";
 import express from "express";
 import pg from "pg";
 import { PGlite } from "@electric-sql/pglite";
 import jwt from "jsonwebtoken";
 import bcrypt from "bcryptjs";
 import { randomBytes } from "node:crypto";
-export async function create(storage?: string) {
+export async function create(storage?: string, config = configuration()) {
   const db: any = storage?.startsWith("postgres")
     ? new pg.Pool({ connectionString: storage })
     : new PGlite(storage);
@@ -16,9 +17,10 @@ export async function create(storage?: string) {
   await query(
     `create table if not exists events(id serial primary key,code text unique,name text,venue text,category text,starts timestamptz,price integer check(price>=0),seats integer check(seats>=0))`,
   );
+  await query("alter table events add column if not exists poster text");
   const secret = process.env.JWT_SECRET || randomBytes(32);
   const app = express();
-  app.use(express.json({ limit: "16kb" }));
+  app.use(express.json({ limit: "1mb" }));
   const fail = (status: number, message: string): never => {
     throw Object.assign(new Error(message), { status });
   };
@@ -50,6 +52,10 @@ export async function create(storage?: string) {
         token: jwt.sign({ id: u.id }, secret, { expiresIn: "12h" }),
       });
     });
+  app.use(async (req, res, next) => {
+    await release();
+    next();
+  });
   app.get("/preview", async (req, res) =>
     res.json(
       await query("select * from events where starts>now() order by starts,id"),
@@ -146,6 +152,18 @@ export async function create(storage?: string) {
           (!edit && !valid(b.seats))
         )
           fail(400, "Check event fields, price and seats");
+        if (b.poster != null) {
+          if (
+            typeof b.poster !== "string" ||
+            b.poster.length > 900000 ||
+            !b.poster.startsWith("data:image/jpeg;base64,/9j/") ||
+            /[^a-zA-Z0-9+/=]/.test(b.poster.slice(23)) ||
+            !Buffer.from(b.poster.slice(23), "base64")
+              .subarray(-2)
+              .equals(Buffer.from([255, 217]))
+          )
+            fail(400, "Invalid JPEG poster");
+        }
         const values = [
           b.code.trim().toUpperCase(),
           b.name,
@@ -154,12 +172,14 @@ export async function create(storage?: string) {
           b.starts,
           b.price,
           edit ? id : b.seats,
+          b.poster ?? null,
+          ...(edit ? [Object.hasOwn(b, "poster")] : []),
         ];
         return (
           await query(
             (edit
-              ? "update events set code=$1,name=$2,category=$3,venue=$4,starts=$5,price=$6 where id=$7"
-              : "insert into events(code,name,category,venue,starts,price,seats) values($1,$2,$3,$4,$5,$6,$7)") +
+              ? "update events set code=$1,name=$2,category=$3,venue=$4,starts=$5,price=$6,poster=case when $9 then $8 else poster end where id=$7"
+              : "insert into events(code,name,category,venue,starts,price,seats,poster) values($1,$2,$3,$4,$5,$6,$7,$8)") +
               " returning *",
             values,
           )
@@ -186,20 +206,26 @@ export async function create(storage?: string) {
   await query(
     `create table if not exists bookings(id serial primary key,owner integer references users,event integer references events,tickets integer,total bigint,booked timestamptz default now(),status text default 'confirmed')`,
   );
+  const release = await payments(config, query, route, fail);
   route("post", "events/:id/book", false, async (id, { tickets }, user) => {
     if (!valid(tickets) || tickets < 1)
       fail(400, "Choose a whole number of tickets above zero");
+    if (
+      config &&
+      (await query("select price from events where id=$1", [id]))[0]?.price > 0
+    )
+      fail(402, "Use Razorpay checkout");
     const [booking] = await query(
       `with reserved as (
- update events set seats=seats-$2 where id=$1 and seats>=$2 and starts>now() returning id,price)
- insert into bookings(owner,event,tickets,total) select $3,id,$2,price::bigint*$2 from reserved returning *`,
-      [id, tickets, user],
+ update events set seats=seats-$2 where id=$1 and seats>=$2 and starts>now() and ($3=false or price=0) returning id,price)
+ insert into bookings(owner,event,tickets,total) select $4,id,$2,price::bigint*$2 from reserved returning *`,
+      [id, tickets, !!config, user],
     );
     return booking || fail(409, "Event started or insufficient seats");
   });
   route("get", "bookings/me", false, (_, b, user) =>
     query(
-      "select b.*,e.starts,e.name,e.venue,e.category from bookings b join events e on e.id=b.event where owner=$1 order by b.id desc",
+      "select b.*,e.starts,e.name,e.venue,e.category,e.poster,e.code from bookings b join events e on e.id=b.event where owner=$1 order by b.id desc",
       [user],
     ),
   );

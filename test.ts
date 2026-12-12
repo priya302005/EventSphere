@@ -89,3 +89,41 @@ test("block booking and cancellation after start", async () => {
   await call("post", "bookings/" + b.id + "/cancel", user).expect(409);
 });
 test.after(() => db.close());
+import {readFileSync} from 'node:fs'
+import {createHmac} from 'node:crypto'
+test('admin poster validation, persistence and replacement',async()=>{
+ const poster='data:image/jpeg;base64,'+readFileSync('public/0.jpg','base64')
+ const body={...event,code:'ART',poster}
+ await call('post','events',user,body).expect(403)
+ await call('post','events',other,{...body,poster:'data:text/html,unsafe'}).expect(400)
+ const e=(await call('post','events',other,body).expect(201)).body
+ assert.equal(e.poster===poster,true)
+ const response=await call('put','events/'+e.id,other,{...body,poster:null}).expect(200)
+ assert.equal(response.body.poster,null)
+})
+test('checkout enforces ownership, amount, signature, capture and idempotency',async()=>{
+ let amount=2
+ const secret='fixture'
+ const gateway=async(path,body)=>body?{id:'order_123',amount:body.amount,currency:'INR'}:{id:'pay_123',order_id:'order_123',amount,currency:'INR',status:'captured'}
+ const service=await create(undefined,{key:'rzp_test_fixture',secret,gateway})
+ try{
+ const client=request(service.app)
+ const login=async email=>(await client.post('/api/auth/register').send({email,password:'password1'})).body.token
+ const token=await login('test@test.in'), stranger=await login('other@test.in')
+ await service.db.query("insert into events(price,starts,seats) values(2000,'2099-01-01',3)")
+ const post=(path,data,t=token)=>client.post('/api/'+path).set('Authorization','Bearer '+t).send(data)
+ await post('events/1/book',{tickets:2}).expect(402)
+ const order=(await post('events/1/order',{tickets:2,amount:1}).expect(200)).body
+ assert.equal(order.amount,4000)
+ const proof={razorpay_payment_id:'pay_123',razorpay_order_id:'order_123',razorpay_signature:'bad'}
+ await post('payments/verify',proof).expect(400)
+ proof.razorpay_signature=createHmac('sha256',secret).update('order_123|pay_123').digest('hex')
+ await post('payments/verify',proof,stranger).expect(404)
+ await post('payments/verify',proof).expect(409)
+ amount=4000
+ await post('payments/verify',proof).expect(200)
+ await post('payments/verify',proof).expect(200)
+ assert.equal((await service.db.query('select * from bookings')).rows.length,1)
+ assert.equal((await service.db.query('select seats from events')).rows[0].seats,1)
+ }finally{await service.db.close()}
+})

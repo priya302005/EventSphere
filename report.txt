@@ -2,21 +2,23 @@
 > test
 > node --import tsx --test test.ts
 
-✔ authentication and admin permissions (285.933925ms)
-✔ unique codes, filters and inventory (115.497895ms)
-✔ reject invalid quantities and prevent concurrent overselling (65.25739ms)
-✔ preserve price and return seats exactly once to the owner (51.415191ms)
-✔ block booking and cancellation after start (28.111544ms)
-✔ admin poster validation, persistence and replacement (56.798185ms)
-✔ checkout enforces ownership, amount, signature, capture and idempotency (3655.654999ms)
-✔ admin signup requires an invite and transactions are private (748.306877ms)
-✔ event details and private PDF tickets with unique, revocable QR codes (204.274997ms)
-ℹ tests 9
+✔ authentication and admin permissions (412.075154ms)
+✔ unique codes, filters and inventory (215.866409ms)
+✔ reject invalid quantities and prevent concurrent overselling (214.073664ms)
+✔ preserve price and return seats exactly once to the owner (91.30522ms)
+✔ block booking and cancellation after start (53.660897ms)
+✔ admin poster validation, persistence and replacement (119.627663ms)
+✔ checkout enforces ownership, amount, signature, capture and idempotency (4565.509795ms)
+✔ admin signup requires an invite and transactions are private (901.793031ms)
+✔ event details and private PDF tickets with unique, revocable QR codes (424.024685ms)
+✔ waitlist offers seats to first fitting party, prevents theft and double claims (407.179493ms)
+✔ demo catalog upgrades once to 50 distinct events without resetting inventory (4596.007018ms)
+ℹ tests 11
 ℹ suites 0
-ℹ pass 9
+ℹ pass 11
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 13494.911107
-Chromium checks passed for mobile event details, group booking, QR display, PDF download, decoding the rendered PDF and verification before and after cancellation. Legacy booking migration and restart passed. Payment tests use a simulated gateway.
+ℹ duration_ms 22075.339773
+Chromium check passed for 50 events in both admin and attendee views, group waitlisting, admin release, in-app notification, mobile layout and claim confirmation. Razorpay tests use a simulated gateway.

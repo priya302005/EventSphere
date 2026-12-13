@@ -12,7 +12,7 @@ npm.cmd run build
 npm.cmd start
 ```
 
-Open http://127.0.0.1:3000. Express serves the compiled React app and API together. Rebuild after frontend changes. Press Ctrl+C to stop. The default embedded PostgreSQL engine (PGlite) writes to data/ and supports one server process. First launch seeds eight events. For a separate PostgreSQL server, set DATABASE_URL to a PostgreSQL connection string in a local .env before launch. Use a dedicated empty database. Set SEED=false to skip demo data. Set JWT_SECRET to a long random secret to retain sessions across restarts. Keep .env private.
+Open http://127.0.0.1:3000. Express serves the compiled React app and API together. Rebuild after frontend changes. Press Ctrl+C to stop. The default embedded PostgreSQL engine (PGlite) writes to data/ and supports one server process. First launch seeds 50 fictional events. Existing demo databases receive 42 additional events once. The upgrade preserves existing edits and skips conflicting event codes. For a separate PostgreSQL server, set DATABASE_URL to a PostgreSQL connection string in a local .env before launch. Use a dedicated empty database. Set SEED=false to skip demo data. Set JWT_SECRET to a long random secret to retain sessions across restarts. Keep .env private.
 
 ## Try it
 
@@ -86,3 +86,15 @@ My bookings offers Show QR and Download PDF for confirmed upcoming bookings. Eac
 The default QR link uses the local server on 127.0.0.1. For phone scanning, set PUBLIC_URL in .env to your reachable EventSphere origin, preferably an HTTPS deployment. Restart and download tickets again after changing the address. For temporary testing on a trusted home network, set HOST=0.0.0.0 and PUBLIC_URL=http://YOUR_PC_LAN_IP:3000, substituting your computer's LAN address. This makes the app reachable to other devices on that network. Restore the defaults after testing.
 
 Codex implemented the event details and ticket features and tested browser downloads and QR verification with sample data.
+
+## Smart waitlist
+
+Choose a sold-out event such as Future by Design. Select Join waitlist, choose the group size and confirm. My bookings shows the current position. One active entry per person per event is allowed. Joining is free.
+
+In another browser profile, sign in as an admin. Under Manage, check the waiting group and offer counts and use Add seats. The first waiting group that fits gets an offer. A larger skipped group retains its place. A database trigger allocates seats within the same update that releases them, including cancellations, added seats and expired checkout holds. External PostgreSQL deployments should use version 14 or later.
+
+Signed-in users receive an in-app notification on the next poll (every 10 seconds). There is no email or SMS. Claim tickets before the ten-minute countdown ends or the event starts. An offer covers the whole requested group. Starting Razorpay checkout exchanges the offer for the usual payment hold. Leaving or letting an offer expire releases the seats. Expiry is processed on API or catalog requests, including polling.
+
+![An attendee claiming a two-seat waitlist offer](waitlist.png)
+
+Codex implemented the catalog update, allocation rules and UI, and checked the two-account workflow in Chromium. Tests cover offer ownership, duplicate claims, expiry, cancellations, payment handoff and seeding.

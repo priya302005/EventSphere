@@ -1,3 +1,4 @@
+import { claimSource } from "./waitlist.ts";
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 export function configuration() {
@@ -64,33 +65,61 @@ export async function payments(config, query, route, fail) {
       );
     }
   }
-  route("post", "events/:id/order", false, async (id, { tickets }, user) => {
-    if (!Number.isInteger(tickets) || tickets < 1)
-      fail(400, "Choose a positive ticket quantity");
-    const [event] = await query(
-      "select price,seats from events where id=$1 and starts>now()",
-      [id],
-    );
-    if (!event || event.seats < tickets) fail(409, "Seats unavailable");
-    const amount = event.price * tickets;
-    if (amount < 100 || amount > 2147483647)
-      fail(400, "Choose a total of at least ₹1 within the payment limit");
-    const order = await request("orders", { amount, currency: "INR" });
-    if (
-      order.amount !== amount ||
-      order.currency !== "INR" ||
-      !/^order_[a-zA-Z0-9]+$/.test(order.id)
-    )
-      fail(502, "Invalid Razorpay order");
-    const [hold] = await query(
-      `with reserved as (
- update events set seats=seats-$2 where id=$1 and seats>=$2 and starts>now() and price=$3 returning id)
- insert into holds(id,event,tickets,total,owner) select $4,id,$2,$5,$6 from reserved returning expires`,
-      [id, tickets, event.price, order.id, amount, user],
-    );
-    if (!hold) fail(409, "Availability changed. Refresh and try again.");
-    return { key, amount, currency: "INR", order_id: order.id };
-  });
+  route(
+    "post",
+    "events/:id/order",
+    false,
+    async (id, { tickets, offer }, user) => {
+      if (offer !== undefined && (!Number.isInteger(offer) || offer < 1))
+        fail(400, "Invalid offer");
+      if (!Number.isInteger(tickets) || tickets < 1)
+        fail(400, "Choose a positive ticket quantity");
+      const [event] = await query(
+        "select price,seats from events where id=$1 and starts>now()",
+        [id],
+      );
+      if (
+        offer &&
+        !(
+          await query(
+            "select id from waitlist where event=$1 and owner=$2 and id=$3 and tickets=$4 and expires>now()",
+            [id, user, offer, tickets],
+          )
+        )[0]
+      )
+        fail(409, "Offer unavailable");
+      if (!event || (!offer && event.seats < tickets))
+        fail(409, "Seats unavailable");
+      const amount = event.price * tickets;
+      if (amount < 100 || amount > 2147483647)
+        fail(400, "Choose a total of at least ₹1 within the payment limit");
+      const order = await request("orders", { amount, currency: "INR" });
+      if (
+        order.amount !== amount ||
+        order.currency !== "INR" ||
+        !/^order_[a-zA-Z0-9]+$/.test(order.id)
+      )
+        fail(502, "Invalid Razorpay order");
+      const source = offer
+        ? claimSource("e.price=$3")
+        : "update events set seats=seats-$2 where id=$1 and seats>=$2 and starts>now() and price=$3 returning id";
+      const [hold] = await query(
+        `with reserved as (${source})
+ insert into holds(id,event,tickets,total,owner) select ${offer ? "$6" : "$5"},id,$2,${offer ? "$7" : "$6"},$4 from reserved returning expires`,
+        [
+          id,
+          tickets,
+          event.price,
+          user,
+          ...(offer ? [offer] : []),
+          order.id,
+          amount,
+        ],
+      );
+      if (!hold) fail(409, "Availability changed. Refresh and try again.");
+      return { key, amount, currency: "INR", order_id: order.id };
+    },
+  );
   route("post", "payments/verify", false, async (_, body, user) => {
     const {
       razorpay_payment_id: payment,

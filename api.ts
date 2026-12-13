@@ -1,3 +1,4 @@
+import { installWaitlist, claimSource } from "./waitlist.ts";
 import { installTickets } from "./tickets.ts";
 import { configuration, payments } from "./payments.ts";
 import express from "express";
@@ -78,7 +79,10 @@ export async function create(
       });
     });
   app.use(async (req, res, next) => {
-    await release();
+    if (req.path.startsWith("/api/") || req.path === "/preview") {
+      await expireOffers();
+      await release();
+    }
     next();
   });
   app.get("/preview", async (req, res) =>
@@ -234,23 +238,34 @@ export async function create(
       ])
     )[0];
   });
+  const expireOffers = await installWaitlist(query, route, fail);
   const release = await payments(config, query, route, fail);
-  route("post", "events/:id/book", false, async (id, { tickets }, user) => {
-    if (!valid(tickets) || tickets < 1)
-      fail(400, "Choose a whole number of tickets above zero");
-    if (
-      config &&
-      (await query("select price from events where id=$1", [id]))[0]?.price > 0
-    )
-      fail(402, "Use Razorpay checkout");
-    const [booking] = await query(
-      `with reserved as (
- update events set seats=seats-$2 where id=$1 and seats>=$2 and starts>now() and ($3=false or price=0) returning id,price)
+  route(
+    "post",
+    "events/:id/book",
+    false,
+    async (id, { tickets, offer }, user) => {
+      if (offer !== undefined && (!valid(offer) || !offer))
+        fail(400, "Invalid offer");
+      if (!valid(tickets) || tickets < 1)
+        fail(400, "Choose a whole number of tickets above zero");
+      if (
+        config &&
+        (await query("select price from events where id=$1", [id]))[0]?.price >
+          0
+      )
+        fail(402, "Use Razorpay checkout");
+      const source = offer
+        ? claimSource("($3=false or e.price=0)")
+        : "update events set seats=seats-$2 where id=$1 and seats>=$2 and starts>now() and ($3=false or price=0) returning id,price";
+      const [booking] = await query(
+        `with reserved as (${source})
  insert into bookings(owner,event,tickets,total) select $4,id,$2,price::bigint*$2 from reserved returning *`,
-      [id, tickets, !!config, user],
-    );
-    return booking || fail(409, "Event started or insufficient seats");
-  });
+        [id, tickets, !!config, user, ...(offer ? [offer] : [])],
+      );
+      return booking || fail(409, "Event started or insufficient seats");
+    },
+  );
   route("get", "bookings/me", false, (_, b, user) =>
     query(
       "select b.*,e.starts,e.name,e.venue,e.category,e.poster,e.code from bookings b join events e on e.id=b.event where owner=$1 order by b.id desc",

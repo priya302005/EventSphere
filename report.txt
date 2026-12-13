@@ -2,24 +2,26 @@
 > test
 > node --import tsx --test test.ts
 
-✔ authentication and admin permissions (389.132167ms)
-✔ unique codes, filters and inventory (536.064093ms)
-✔ reject invalid quantities and prevent concurrent overselling (220.150822ms)
-✔ preserve price and return seats exactly once to the owner (162.152353ms)
-✔ block booking and cancellation after start (101.142445ms)
-✔ admin poster validation, persistence and replacement (133.716782ms)
-✔ checkout enforces ownership, amount, signature, capture and idempotency (6771.083285ms)
-✔ admin signup requires an invite and transactions are private (1700.758584ms)
-✔ event details and private PDF tickets with unique, revocable QR codes (484.800071ms)
-✔ waitlist offers seats to first fitting party, prevents theft and double claims (435.92469ms)
-✔ demo catalog upgrades once to 50 distinct events without resetting inventory (5260.383775ms)
-✔ dashboard is admin only and separates captured amounts, cancellations, and active demand (137.447403ms)
-ℹ tests 12
+✔ authentication and admin permissions (546.239088ms)
+✔ unique codes, filters and inventory (220.143712ms)
+✔ reject invalid quantities and prevent concurrent overselling (183.118086ms)
+✔ preserve price and return seats exactly once to the owner (131.169772ms)
+✔ block booking and cancellation after start (67.539646ms)
+✔ admin poster validation, persistence and replacement (131.015546ms)
+✔ checkout enforces ownership, amount, signature, capture and idempotency (5055.70707ms)
+✔ admin signup requires an invite and transactions are private (804.797121ms)
+✔ event details and private PDF tickets with unique, revocable QR codes (293.341671ms)
+✔ waitlist offers seats to first fitting party, prevents theft and double claims (233.151418ms)
+✔ demo catalog upgrades once to 50 distinct events without resetting inventory (2836.239761ms)
+✔ dashboard is admin only and separates captured amounts, cancellations, and active demand (93.610459ms)
+✔ only admins can admit a confirmed group once, even with simultaneous scans (68.07498ms)
+✔ editable profile, booking email with PDF, expiring single-use recovery and session revocation (3769.794674ms)
+ℹ tests 14
 ℹ suites 0
-ℹ pass 12
+ℹ pass 14
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 27672.211222
-Chromium checks passed for dashboard access, chart period selection, attendee booking, profile, seat updates, event search, transactions, logout and attendee isolation. Layouts checked at 360, 390, 768, 1024 and 1440 pixels. Payment tests use simulated data.
+ℹ duration_ms 21657.967692
+Chromium checks passed for profile persistence, calendar link, dark mode, local confirmation email with PDF, password reset, QR image admission and duplicate rejection, transaction CSV, and simulated checkout countdown and resume after reload. No live Google or Razorpay service was used.

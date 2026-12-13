@@ -81,7 +81,7 @@ Select Details on an event card, or open its title, for a dedicated page with di
 
 ![Event details](event-details.png)
 
-My bookings offers Show QR and Download PDF for confirmed upcoming bookings. Each booking has one private link covering its entire group. Keep the code private. Anyone with it can see event details, ticket count, booking number and current validity. Cancellation or event start invalidates the pass, including previously downloaded copies. Verification checks status and does not record entry or prevent repeated scans.
+My bookings offers Show QR and Download PDF for confirmed upcoming bookings. Each booking has one private link covering its entire group. Keep the code private. Anyone with it can see event details, ticket count, booking number and current validity. Cancellation or event start invalidates the pass, including previously downloaded copies. Public verification checks status only. Admin check-in records entry and prevents repeated admission.
 
 The default QR link uses the local server on 127.0.0.1. For phone scanning, set PUBLIC_URL in .env to your reachable EventSphere origin, preferably an HTTPS deployment. Restart and download tickets again after changing the address. For temporary testing on a trusted home network, set HOST=0.0.0.0 and PUBLIC_URL=http://YOUR_PC_LAN_IP:3000, substituting your computer's LAN address. This makes the app reachable to other devices on that network. Restore the defaults after testing.
 
@@ -93,7 +93,7 @@ Choose a sold-out event such as Future by Design. Select Join waitlist, choose t
 
 In another browser profile, sign in as an admin. Under Manage events, check the waiting group and offer counts and use Add seats. The first waiting group that fits gets an offer. A larger skipped group retains its place. A database trigger allocates seats within the same update that releases them, including cancellations, added seats and expired checkout holds. External PostgreSQL deployments should use version 14 or later.
 
-Signed-in users receive an in-app notification on the next poll (every 10 seconds). There is no email or SMS. Claim tickets before the ten-minute countdown ends or the event starts. An offer covers the whole requested group. Starting Razorpay checkout exchanges the offer for the usual payment hold. Leaving or letting an offer expire releases the seats. Expiry is processed on API or catalog requests, including polling.
+Signed-in users receive an in-app notification on the next poll (every 10 seconds). Waitlist alerts are in-app only. Claim tickets before the ten-minute countdown ends or the event starts. An offer covers the whole requested group. Starting Razorpay checkout exchanges the offer for the usual payment hold. Leaving or letting an offer expire releases the seats. Expiry is processed on API or catalog requests, including polling.
 
 ![An attendee claiming a two-seat waitlist offer](waitlist.png)
 
@@ -110,3 +110,21 @@ The admin-only GET /api/admin/dashboard reads a single database snapshot. Counts
 The payment chart groups recorded Razorpay test captures by booking day in IST over 7 or 30 calendar days. Local bookings are excluded. Captured payments include cancelled bookings because cancellation releases seats without issuing a refund. These figures do not reconcile gateway refunds or settlements. Data refreshes every minute, on admin changes and on demand.
 
 Codex helped implement and test reporting, separate navigation, mobile layouts and the attendee switch.
+
+## Email and account recovery
+
+Optional Gmail setup uses EMAIL_USER (full address) and EMAIL_PASS (a new Google app password, never the account password) in the local .env. Enable two-step verification and generate a dedicated app password if Google permits it. Revoke exposed app passwords immediately. Do not include credentials in screenshots, logs, commits or the prompts archive. Set PUBLIC_URL to the trusted app origin used for QR and recovery links. For a local test on the same PC use http://127.0.0.1:3000. Restart after configuration changes.
+
+New confirmed bookings trigger a best-effort message to the account email with the group PDF. Delivery failure does not undo a booking. The app has no persistent mail retry queue. Without email configuration, tickets remain downloadable and account recovery is unavailable. Forgot password is available on both login pages. Single-use links expire after 15 minutes. A successful reset revokes existing login tokens. Use the avatar in attendee view to edit display name and city. Role and account email stay fixed.
+
+## Entry, reports and booking tools
+
+- Admin → Check-in accepts a photo or screenshot of a QR code or its verification link. Verify the event, then admit the entire group once. Only confirmed tickets before the scheduled start are eligible. Checked-in bookings cannot be cancelled. Public scans never admit guests.
+- Admin → Transactions → Export CSV downloads the filtered rows, including customer emails. Store these reports securely. CSV timestamps are UTC and amounts are INR.
+- My bookings → Add to Google Calendar opens a prefilled calendar entry. The event model has no end time, so adjust the one-hour estimate before saving.
+- Razorpay test checkout shows remaining reservation time. If dismissed, resume the existing order in the same browser tab before the deadline. The server enforces expiry.
+- Use the moon or sun icon to save your theme preference on this device.
+
+![EventSphere in dark mode](dark-mode.png)
+
+Codex implemented these features and ran browser and backend checks. Email tests used local message capture with no external delivery. Payment tests used a simulated gateway.

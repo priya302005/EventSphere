@@ -1,3 +1,4 @@
+import { dashboard } from "./dashboard.ts";
 import { installWaitlist, claimSource } from "./waitlist.ts";
 import { installTickets } from "./tickets.ts";
 import { configuration, payments } from "./payments.ts";
@@ -238,6 +239,7 @@ export async function create(
       ])
     )[0];
   });
+  route("get", "admin/dashboard", true, () => dashboard(query));
   const expireOffers = await installWaitlist(query, route, fail);
   const release = await payments(config, query, route, fail);
   route(

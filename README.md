@@ -2,6 +2,18 @@
 
 Discover live events in India, reserve tickets, review bookings and cancel before showtime. EventSphere uses React, Tailwind CSS, Vite, Express, Node.js TypeScript and PostgreSQL. Prices display in INR and event times use IST. Demo listings are fictional. Photographs come from Unsplash.
 
+## Project layout
+
+| Folder | Contents |
+| --- | --- |
+| [frontend/src](frontend/src) | React pages, components, checkout client and styles |
+| [frontend/public](frontend/public) | Event images and generated Tailwind CSS |
+| [backend/src](backend/src) | Express server, APIs, database logic, payments, email and PDF generation |
+| [backend/tests](backend/tests) | Automated backend tests |
+| [tests](tests) | Browser smoke test for the complete application |
+
+Run all npm commands from the repository root. Both folders share one package.json and lockfile. Keep your private .env and existing data/ directory at the root. The build writes to frontend/dist/ and Express serves it alongside the API.
+
 ## Windows quick start
 
 Install Node.js 24 LTS and Git for Windows. Open PowerShell in the project folder.
@@ -31,7 +43,7 @@ Sign in again and open Manage events. The promotion persists. Use only trusted r
 
 The API stores prices as integer paise. A conditional PostgreSQL update and booking insert share one statement. If another request takes the last seats first, the update returns no rows and no booking is inserted. A cancellation changes only a confirmed booking and returns seats in the same statement. Total price remains fixed even if an admin later edits the price.
 
-Run `npm.cmd test` for the isolated Supertest suite. For the optional browser test, start a fresh seeded app on port 3000, then run `python -m pip install playwright`, `python -m playwright install chromium` and `python smoke.py` in another terminal. This creates a test account and a cancelled booking. See [recorded results](report.txt). Tested on Linux using embedded PostgreSQL and Chromium.
+Run `npm.cmd test` for the isolated Supertest suite. For the optional browser test, start a fresh seeded app on port 3000, then run `python -m pip install playwright`, `python -m playwright install chromium` and `python tests/smoke.py` in another terminal. This creates a test account and a cancelled booking. See [recorded results](report.txt). Tested on Linux using embedded PostgreSQL and Chromium.
 
 ![Event discovery](discover.png)
 ![Booking confirmation](booking.png)

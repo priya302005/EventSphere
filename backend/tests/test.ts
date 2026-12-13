@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import request from "supertest";
-import { create } from "./api.ts";
+import { create } from "../src/api.ts";
 const { app, db } = await create(undefined, null, "test-invite-123456789");
 const api = request(app);
 const call = (method, path, token = "", data = {}) =>
@@ -93,7 +93,11 @@ import { readFileSync } from "node:fs";
 import { createHmac } from "node:crypto";
 test("admin poster validation, persistence and replacement", async () => {
   const poster =
-    "data:image/jpeg;base64," + readFileSync("public/0.jpg", "base64");
+    "data:image/jpeg;base64," +
+    readFileSync(
+      new URL("../../frontend/public/0.jpg", import.meta.url),
+      "base64",
+    );
   const body = { ...event, code: "ART", poster };
   await call("post", "events", user, body).expect(403);
   await call("post", "events", other, {
@@ -310,7 +314,7 @@ test("waitlist offers seats to first fitting party, prevents theft and double cl
   await join(user, 1).expect(409);
 });
 test("demo catalog upgrades once to 50 distinct events without resetting inventory", async () => {
-  const { seed } = await import("./catalog.ts");
+  const { seed } = await import("../src/catalog.ts");
   const service = await create(undefined, null);
   try {
     await seed(service.db);

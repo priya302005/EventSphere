@@ -7,3 +7,4 @@ public/app.css
 
 .env.*
 !.env.example
+frontend/public/app.css

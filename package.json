@@ -3,9 +3,9 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "start": "node --env-file-if-exists=.env --import tsx server.ts",
-    "test": "node --import tsx --test test.ts",
-    "build": "tailwindcss -i style.css -o public/app.css --minify && vite build"
+    "start": "node --env-file-if-exists=.env --import tsx backend/src/server.ts",
+    "test": "node --import tsx --test backend/tests/test.ts",
+    "build": "cd frontend && tailwindcss -i src/style.css -o public/app.css --minify && vite build"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.3",

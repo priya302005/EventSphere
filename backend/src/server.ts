@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import nodemailer from "nodemailer";
 import { seed } from "./catalog.ts";
 import express from "express";
@@ -31,7 +32,11 @@ if (process.env.ADMIN_EMAIL)
     process.env.ADMIN_EMAIL.trim().toLowerCase(),
   ]);
 if (process.env.SEED !== "false") await seed(db);
-app.use(express.static("dist"));
+app.use(
+  express.static(
+    fileURLToPath(new URL("../../frontend/dist/", import.meta.url)),
+  ),
+);
 app.listen(
   Number(process.env.PORT || 3000),
   process.env.HOST || "127.0.0.1",

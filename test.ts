@@ -324,3 +324,30 @@ test("demo catalog upgrades once to 50 distinct events without resetting invento
     await service.db.close();
   }
 });
+test('dashboard is admin only and separates captured amounts, cancellations, and active demand',async()=>{
+ await call('get','admin/dashboard').expect(401)
+ await call('get','admin/dashboard',user).expect(403)
+ const snapshot=async()=> (await call('get','admin/dashboard',other).expect(200)).body
+ const before=await snapshot()
+ const {id}=(await call('post','events',other,{...event,code:'REPORT',seats:100})).body
+ const b=(await call('post','events/'+id+'/book',user,{tickets:100})).body
+ await call('post','events/'+id+'/waitlist',other,{tickets:2}).expect(200)
+ const full=await snapshot()
+ assert.equal(full.events,before.events+1)
+ assert.equal(full.confirmed,before.confirmed+1)
+ assert.equal(full.tickets,before.tickets+100)
+ assert.equal(full.captured,before.captured)
+ assert.equal(full.waiting,before.waiting+1)
+ assert.equal(full.top[0].id,id)
+ assert.ok(full.low.some(e=>e.id===id&&e.seats===0))
+ await db.query("update bookings set payment_id='pay_demo_dashboard' where id=$1",[b.id])
+ await call('post','bookings/'+b.id+'/cancel',user).expect(200)
+ const after=await snapshot()
+ assert.equal(after.captured,before.captured+1255000)
+ assert.equal(after.confirmed,before.confirmed)
+ assert.equal(after.cancelled,before.cancelled+1)
+ assert.equal(after.offered,before.offered+1)
+ assert.equal(after.daily.length,30)
+ assert.equal(after.daily.at(-1).amount,before.daily.at(-1).amount+1255000)
+ assert.ok(!after.low.some(e=>e.id===id))
+})

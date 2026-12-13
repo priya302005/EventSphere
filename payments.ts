@@ -26,7 +26,7 @@ export function configuration() {
   };
 }
 
-export async function payments(config, query, route, fail) {
+export async function payments(config, query, route, fail, confirmation) {
   await query(
     "alter table bookings add column if not exists payment_id text unique, add column if not exists order_id text unique",
   );
@@ -117,7 +117,13 @@ export async function payments(config, query, route, fail) {
         ],
       );
       if (!hold) fail(409, "Availability changed. Refresh and try again.");
-      return { key, amount, currency: "INR", order_id: order.id };
+      return {
+        key,
+        amount,
+        currency: "INR",
+        order_id: order.id,
+        expires: hold.expires,
+      };
     },
   );
   route("post", "payments/verify", false, async (_, body, user) => {
@@ -178,6 +184,7 @@ export async function payments(config, query, route, fail) {
  insert into bookings(owner,event,tickets,total,order_id,payment_id) select owner,event,tickets,total,id,$3 from paid returning *`,
       [id, user, payment],
     );
+    if (booking) void confirmation(booking);
     return (
       booking ||
       (await previous()) ||

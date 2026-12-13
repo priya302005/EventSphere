@@ -160,7 +160,7 @@ test("checkout enforces ownership, amount, signature, capture and idempotency", 
       }).expect(200)
     ).body;
     assert.equal(order.amount, 4000);
-    assert.ok(Date.parse(order.expires)>Date.now());
+    assert.ok(Date.parse(order.expires) > Date.now());
     const proof = {
       razorpay_payment_id: "pay_123",
       razorpay_order_id: "order_123",
@@ -366,46 +366,89 @@ test("dashboard is admin only and separates captured amounts, cancellations, and
   assert.equal(after.daily.at(-1).amount, before.daily.at(-1).amount + 1255000);
   assert.ok(!after.low.some((e) => e.id === id));
 });
-test('only admins can admit a confirmed group once, even with simultaneous scans',async()=>{
- const e=(await call('post','events',other,{...event,code:'ENTRY'})).body
- const b=(await call('post','events/'+e.id+'/book',user,{tickets:2})).body
- const scan=t=>call('post','admin/check-in',t,{code:b.ticket_key})
- await scan(user).expect(403)
- const result=await Promise.all([scan(other),scan(other)])
- assert.deepEqual(result.map(r=>r.status).sort(),[200,409])
- assert.equal((await api.get('/ticket/'+b.ticket_key)).body.valid,false)
- await call('post','bookings/'+b.id+'/cancel',user).expect(409)
-})
-test('editable profile, booking email with PDF, expiring single-use recovery and session revocation',async()=>{
- const messages=[]
- const service=await create(undefined,null,undefined,async mail=>messages.push(mail))
- try{
- const client=request(service.app)
- const account={email:'mail@example.org',password:'Testing123'}
- const {token}=(await client.post('/api/auth/register').send(account)).body
- const auth='Bearer '+token
- await client.put('/api/profile').set('Authorization',auth).send({name:'Priya',city:'Delhi',admin:true}).expect(200)
- const profile=(await client.get('/api/profile').set('Authorization',auth)).body
- assert.equal(profile.name,'Priya')
- assert.equal(profile.admin,false)
- await service.db.query("insert into events(name,venue,price,starts,seats) values('Show','Delhi',2000,'2099-01-01',3)")
- await client.post('/api/events/1/book').set('Authorization',auth).send({tickets:2}).expect(200)
- const waitFor=async n=>{for(let i=0;i<100&&messages.length<n;i++)await new Promise(r=>setTimeout(r,20))}
- await waitFor(1)
- assert.equal(messages[0].to,account.email)
- assert.equal(messages[0].attachments[0].content.subarray(0,4).toString(),'%PDF')
- const forgot=email=>client.post('/api/auth/forgot').send({email})
- assert.deepEqual((await forgot('missing@example.org')).body,(await forgot(account.email)).body)
- await waitFor(2)
- const reset={token:messages[1].text.match(/reset\/([a-f0-9]{64})/)[1],password:'Updated123'}
- await client.post('/api/auth/reset').send(reset).expect(200)
- await client.post('/api/auth/reset').send(reset).expect(400)
- await client.get('/api/profile').set('Authorization',auth).expect(401)
- await client.post('/api/auth/login').send({...account,password:reset.password}).expect(200)
- await service.db.query("update users set reset_sent=null")
- await forgot(account.email)
- await waitFor(3)
- await service.db.query("update users set reset_until=now()-interval '1 minute'")
- await client.post('/api/auth/reset').send({...reset,token:messages[2].text.match(/reset\/([a-f0-9]{64})/)[1]}).expect(400)
- }finally{await service.db.close()}
-})
+test("only admins can admit a confirmed group once, even with simultaneous scans", async () => {
+  const e = (await call("post", "events", other, { ...event, code: "ENTRY" }))
+    .body;
+  const b = (
+    await call("post", "events/" + e.id + "/book", user, { tickets: 2 })
+  ).body;
+  const scan = (t) => call("post", "admin/check-in", t, { code: b.ticket_key });
+  await scan(user).expect(403);
+  const result = await Promise.all([scan(other), scan(other)]);
+  assert.deepEqual(result.map((r) => r.status).sort(), [200, 409]);
+  assert.equal((await api.get("/ticket/" + b.ticket_key)).body.valid, false);
+  await call("post", "bookings/" + b.id + "/cancel", user).expect(409);
+});
+test("editable profile, booking email with PDF, expiring single-use recovery and session revocation", async () => {
+  const messages = [];
+  const service = await create(undefined, null, undefined, async (mail) =>
+    messages.push(mail),
+  );
+  try {
+    const client = request(service.app);
+    const account = { email: "mail@example.org", password: "Testing123" };
+    const { token } = (await client.post("/api/auth/register").send(account))
+      .body;
+    const auth = "Bearer " + token;
+    await client
+      .put("/api/profile")
+      .set("Authorization", auth)
+      .send({ name: "Priya", city: "Delhi", admin: true })
+      .expect(200);
+    const profile = (
+      await client.get("/api/profile").set("Authorization", auth)
+    ).body;
+    assert.equal(profile.name, "Priya");
+    assert.equal(profile.admin, false);
+    await service.db.query(
+      "insert into events(name,venue,price,starts,seats) values('Show','Delhi',2000,'2099-01-01',3)",
+    );
+    await client
+      .post("/api/events/1/book")
+      .set("Authorization", auth)
+      .send({ tickets: 2 })
+      .expect(200);
+    const waitFor = async (n) => {
+      for (let i = 0; i < 100 && messages.length < n; i++)
+        await new Promise((r) => setTimeout(r, 20));
+    };
+    await waitFor(1);
+    assert.equal(messages[0].to, account.email);
+    assert.equal(
+      messages[0].attachments[0].content.subarray(0, 4).toString(),
+      "%PDF",
+    );
+    const forgot = (email) => client.post("/api/auth/forgot").send({ email });
+    assert.deepEqual(
+      (await forgot("missing@example.org")).body,
+      (await forgot(account.email)).body,
+    );
+    await waitFor(2);
+    const reset = {
+      token: messages[1].text.match(/reset\/([a-f0-9]{64})/)[1],
+      password: "Updated123",
+    };
+    await client.post("/api/auth/reset").send(reset).expect(200);
+    await client.post("/api/auth/reset").send(reset).expect(400);
+    await client.get("/api/profile").set("Authorization", auth).expect(401);
+    await client
+      .post("/api/auth/login")
+      .send({ ...account, password: reset.password })
+      .expect(200);
+    await service.db.query("update users set reset_sent=null");
+    await forgot(account.email);
+    await waitFor(3);
+    await service.db.query(
+      "update users set reset_until=now()-interval '1 minute'",
+    );
+    await client
+      .post("/api/auth/reset")
+      .send({
+        ...reset,
+        token: messages[2].text.match(/reset\/([a-f0-9]{64})/)[1],
+      })
+      .expect(400);
+  } finally {
+    await service.db.close();
+  }
+});

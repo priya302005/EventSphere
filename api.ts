@@ -1,3 +1,4 @@
+import { accounts, emailPattern } from "./accounts.ts";
 import { dashboard } from "./dashboard.ts";
 import { installWaitlist, claimSource } from "./waitlist.ts";
 import { installTickets } from "./tickets.ts";
@@ -12,6 +13,7 @@ export async function create(
   storage?: string,
   config = configuration(),
   invite = process.env.ADMIN_INVITE_CODE,
+  send?: Function,
 ) {
   const db: any = storage?.startsWith("postgres")
     ? new pg.Pool({ connectionString: storage })
@@ -39,6 +41,7 @@ export async function create(
 
   app.use(express.json({ limit: "1mb" }));
 
+  const { profile, confirmation } = await accounts(app, query, fail, send);
   for (const action of ["register", "login"])
     app.post("/api/auth/" + action, async (req, res) => {
       let { email, password } = req.body || {};
@@ -46,7 +49,7 @@ export async function create(
         .trim()
         .toLowerCase();
       if (
-        !/^\S+@\S+\.\S+$/.test(email) ||
+        !emailPattern.test(email) ||
         typeof password !== "string" ||
         Buffer.byteLength(password) > 72
       )
@@ -76,7 +79,9 @@ export async function create(
       res.status(action === "register" ? 201 : 200).json({
         email,
         admin: u.admin,
-        token: jwt.sign({ id: u.id }, secret, { expiresIn: "12h" }),
+        token: jwt.sign({ id: u.id, version: u.session_version }, secret, {
+          expiresIn: "12h",
+        }),
       });
     });
   app.use(async (req, res, next) => {
@@ -98,8 +103,8 @@ export async function create(
         secret,
       ) as jwt.JwtPayload;
       [res.locals.user] = await query(
-        "select id,admin from users where id=$1",
-        [token.id],
+        "select id,admin from users where id=$1 and session_version=$2",
+        [token.id, token.version ?? 0],
       );
     } catch {}
     if (!res.locals.user) fail(401, "Please sign in");
@@ -241,7 +246,24 @@ export async function create(
   });
   route("get", "admin/dashboard", true, () => dashboard(query));
   const expireOffers = await installWaitlist(query, route, fail);
-  const release = await payments(config, query, route, fail);
+  profile(route);
+  route("post", "admin/check-in", true, async (_, { code }, user) => {
+    if (
+      typeof code !== "string" ||
+      !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(code)
+    )
+      fail(400, "Invalid ticket code");
+    const [row] = await query(
+      `update bookings b set checked_in=now(),admitted_by=$2 from events e
+ where e.id=b.event and b.ticket_key=$1 and b.status='confirmed' and b.checked_in is null and e.starts>now()
+ returning b.id,b.checked_in,b.tickets,e.name`,
+      [code, user],
+    );
+    return (
+      row || fail(409, "Ticket already used, cancelled, expired or unknown")
+    );
+  });
+  const release = await payments(config, query, route, fail, confirmation);
   route(
     "post",
     "events/:id/book",
@@ -265,6 +287,7 @@ export async function create(
  insert into bookings(owner,event,tickets,total) select $4,id,$2,price::bigint*$2 from reserved returning *`,
         [id, tickets, !!config, user, ...(offer ? [offer] : [])],
       );
+      if (booking) void confirmation(booking);
       return booking || fail(409, "Event started or insufficient seats");
     },
   );
@@ -281,7 +304,7 @@ export async function create(
     if (record?.owner !== user) fail(403, "Only the booking owner can cancel");
     const [result] = await query(
       `with cancelled as (
- update bookings b set status='cancelled' from events e where b.id=$1 and b.owner=$2 and b.event=e.id and e.starts>now() and b.status='confirmed' returning b.event,b.tickets)
+ update bookings b set status='cancelled' from events e where b.id=$1 and b.owner=$2 and b.event=e.id and e.starts>now() and b.status='confirmed' and b.checked_in is null returning b.event,b.tickets)
  update events e set seats=seats+c.tickets from cancelled c where e.id=c.event returning e.seats`,
       [id, user],
     );

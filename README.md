@@ -25,7 +25,7 @@ $env:ADMIN_EMAIL = "your-email@example.com"
 npm.cmd start
 ```
 
-Sign in again and open Manage. The promotion persists. Use only trusted registered accounts. Events with booking history cannot be deleted. Edit changes metadata and price. Add seats increases inventory separately.
+Sign in again and open Manage events. The promotion persists. Use only trusted registered accounts. Events with booking history cannot be deleted. Edit changes metadata and price. Add seats increases inventory separately.
 
 ## Design and verification
 
@@ -44,7 +44,7 @@ See [prompts](prompts/) for the assessment conversation archive status.
 
 ## Razorpay test checkout and event posters
 
-After registering an account, stop the app and create a local .env next to package.json. Set ADMIN_EMAIL to your registered email. Restart and sign in again. Under Manage, use Add event or Edit event to preview, replace or remove a JPEG, PNG or WebP up to 5 MB. The browser compresses it to JPEG and the database stores it with the event. No image service is needed.
+After registering an account, stop the app and create a local .env next to package.json. Set ADMIN_EMAIL to your registered email. Restart and sign in again. Under Manage events, use Add event or Edit event to preview, replace or remove a JPEG, PNG or WebP up to 5 MB. The browser compresses it to JPEG and the database stores it with the event. No image service is needed.
 
 For optional test payments, set RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET in .env with a fresh test pair. Never commit keys. Restart the app. Enable automatic payment capture in Razorpay. Use only test instruments. Leave both entries empty to use the original local booking flow. Free events skip payment. Paid orders require at least ₹1.
 
@@ -70,7 +70,7 @@ notepad .env
 
 Paste the printed line into .env, replacing any existing ADMIN_INVITE_CODE line. Keep your other settings. Restart the server. Open Admin → Create account and enter only the value after the equals sign in the invitation field. Use a new email. To disable new invitations, remove the setting and restart. The invitation is reusable until then. Keep it private. Existing registered accounts can also be promoted by the local server owner via ADMIN_EMAIL as described above. Only use a trusted, verified account for this setting.
 
-Manage → Add event includes the poster upload. Transactions lists all EventSphere bookings and active holds, with newly expired holds archived from this version onward. Search by attendee email, event, payment or order ID and filter by status. A cancelled booking may still show a captured test payment. For gateway-only failed attempts, refunds or settlements, consult Razorpay. Previously deleted expired orders cannot be reconstructed.
+Manage events → Add event includes the poster upload. Transactions lists all EventSphere bookings and active holds, with newly expired holds archived from this version onward. Search by attendee email, event, payment or order ID and filter by status. A cancelled booking may still show a captured test payment. For gateway-only failed attempts, refunds or settlements, consult Razorpay. Previously deleted expired orders cannot be reconstructed.
 
 ![Admin login](admin-login.png)
 ![Transaction history with sample data](transactions.png)
@@ -91,10 +91,22 @@ Codex implemented the event details and ticket features and tested browser downl
 
 Choose a sold-out event such as Future by Design. Select Join waitlist, choose the group size and confirm. My bookings shows the current position. One active entry per person per event is allowed. Joining is free.
 
-In another browser profile, sign in as an admin. Under Manage, check the waiting group and offer counts and use Add seats. The first waiting group that fits gets an offer. A larger skipped group retains its place. A database trigger allocates seats within the same update that releases them, including cancellations, added seats and expired checkout holds. External PostgreSQL deployments should use version 14 or later.
+In another browser profile, sign in as an admin. Under Manage events, check the waiting group and offer counts and use Add seats. The first waiting group that fits gets an offer. A larger skipped group retains its place. A database trigger allocates seats within the same update that releases them, including cancellations, added seats and expired checkout holds. External PostgreSQL deployments should use version 14 or later.
 
 Signed-in users receive an in-app notification on the next poll (every 10 seconds). There is no email or SMS. Claim tickets before the ten-minute countdown ends or the event starts. An offer covers the whole requested group. Starting Razorpay checkout exchanges the offer for the usual payment hold. Leaving or letting an offer expire releases the seats. Expiry is processed on API or catalog requests, including polling.
 
 ![An attendee claiming a two-seat waitlist offer](waitlist.png)
 
 Codex implemented the catalog update, allocation rules and UI, and checked the two-account workflow in Chromium. Tests cover offer ownership, duplicate claims, expiry, cancellations, payment handoff and seeding.
+
+## Organizer dashboard
+
+Admin sign-in opens Dashboard. Use Manage events to search and edit the upcoming catalog or Transactions to inspect booking and payment records. Attendee view switches to personal browsing, saved events, profile and bookings. Select Dashboard to return without logging out.
+
+![Organizer dashboard with local test data](dashboard.png)
+
+The admin-only GET /api/admin/dashboard reads a single database snapshot. Counts cover all registered accounts (including admins) and events. Ticket totals and the top five events use confirmed bookings. Waitlist figures count groups. Low availability lists upcoming events with at most ten seats available and links directly to Add seats.
+
+The payment chart groups recorded Razorpay test captures by booking day in IST over 7 or 30 calendar days. Local bookings are excluded. Captured payments include cancelled bookings because cancellation releases seats without issuing a refund. These figures do not reconcile gateway refunds or settlements. Data refreshes every minute, on admin changes and on demand.
+
+Codex helped implement and test reporting, separate navigation, mobile layouts and the attendee switch.

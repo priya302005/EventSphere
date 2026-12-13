@@ -2,23 +2,24 @@
 > test
 > node --import tsx --test test.ts
 
-✔ authentication and admin permissions (412.075154ms)
-✔ unique codes, filters and inventory (215.866409ms)
-✔ reject invalid quantities and prevent concurrent overselling (214.073664ms)
-✔ preserve price and return seats exactly once to the owner (91.30522ms)
-✔ block booking and cancellation after start (53.660897ms)
-✔ admin poster validation, persistence and replacement (119.627663ms)
-✔ checkout enforces ownership, amount, signature, capture and idempotency (4565.509795ms)
-✔ admin signup requires an invite and transactions are private (901.793031ms)
-✔ event details and private PDF tickets with unique, revocable QR codes (424.024685ms)
-✔ waitlist offers seats to first fitting party, prevents theft and double claims (407.179493ms)
-✔ demo catalog upgrades once to 50 distinct events without resetting inventory (4596.007018ms)
-ℹ tests 11
+✔ authentication and admin permissions (389.132167ms)
+✔ unique codes, filters and inventory (536.064093ms)
+✔ reject invalid quantities and prevent concurrent overselling (220.150822ms)
+✔ preserve price and return seats exactly once to the owner (162.152353ms)
+✔ block booking and cancellation after start (101.142445ms)
+✔ admin poster validation, persistence and replacement (133.716782ms)
+✔ checkout enforces ownership, amount, signature, capture and idempotency (6771.083285ms)
+✔ admin signup requires an invite and transactions are private (1700.758584ms)
+✔ event details and private PDF tickets with unique, revocable QR codes (484.800071ms)
+✔ waitlist offers seats to first fitting party, prevents theft and double claims (435.92469ms)
+✔ demo catalog upgrades once to 50 distinct events without resetting inventory (5260.383775ms)
+✔ dashboard is admin only and separates captured amounts, cancellations, and active demand (137.447403ms)
+ℹ tests 12
 ℹ suites 0
-ℹ pass 11
+ℹ pass 12
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 22075.339773
-Chromium check passed for 50 events in both admin and attendee views, group waitlisting, admin release, in-app notification, mobile layout and claim confirmation. Razorpay tests use a simulated gateway.
+ℹ duration_ms 27672.211222
+Chromium checks passed for dashboard access, chart period selection, attendee booking, profile, seat updates, event search, transactions, logout and attendee isolation. Layouts checked at 360, 390, 768, 1024 and 1440 pixels. Payment tests use simulated data.

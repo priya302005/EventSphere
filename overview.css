@@ -1,0 +1,389 @@
+.switch-view {
+  margin-left: auto;
+  font-size: 14px;
+  color: var(--accent);
+  background: #f2eeff;
+  padding: 10px 15px;
+  border-radius: 24px;
+  white-space: nowrap;
+}
+.staff nav {
+  gap: 24px;
+  margin-left: 20px;
+}
+.personal .search {
+  margin-left: 0;
+  max-width: 21vw;
+}
+.manager-search {
+  margin: 0 0 16px;
+  width: min(100%, 410px);
+}
+.overview {
+  padding: 30px 0 48px;
+}
+.overview-head,
+.overview-head > div:last-child,
+.panel-title,
+.event-line,
+.alert-line,
+.wait-summary,
+.ring-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.overview-head em {
+  font-size: 11px;
+  letter-spacing: 2px;
+}
+.overview-head h2 {
+  margin: 2px 0 0;
+  line-height: 1.2;
+}
+.panel {
+  border: 1px solid #e8e5f1;
+  background: white;
+  border-radius: 20px;
+  padding: 23px;
+  min-width: 0;
+  box-shadow: 0 3px 15px #2a155705;
+}
+.metrics,
+.dash-pair {
+  display: grid;
+  gap: 18px;
+  margin: 20px 0;
+}
+.metrics {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.metric span,
+.muted {
+  color: #686478;
+  font-size: 13px;
+  font-weight: 550;
+}
+.metric span {
+  font-size: 15px;
+  font-weight: 650;
+}
+.metric svg {
+  width: 36px;
+  height: 36px;
+  padding: 8px;
+  border-radius: 11px;
+}
+.metric strong,
+.period,
+.ring strong {
+  display: block;
+  font-size: 30px;
+  letter-spacing: -1px;
+  margin: 12px 0 4px;
+  overflow-wrap: anywhere;
+  font-weight: 800;
+  color: #1a132f;
+}
+.dash-pair {
+  grid-template-columns: 1.3fr 1fr;
+}
+.panel h3 {
+  font-size: 19px;
+  margin: 0;
+}
+.panel-title {
+  margin-bottom: 8px;
+}
+.panel button {
+  color: var(--accent);
+  font-size: 13px;
+}
+.panel-title select {
+  font-size: 13px;
+  width: auto;
+  margin: 0;
+  padding: 7px;
+}
+.period {
+  font-size: 24px;
+}
+.bar-chart {
+  background: repeating-linear-gradient(
+    0deg,
+    #eeebf7 0 1px,
+    transparent 1px 25%
+  );
+  position: relative;
+  display: flex;
+  height: 145px;
+  margin: 20px 0 28px;
+  justify-content: space-around;
+}
+.bar-chart button {
+  position: relative;
+  width: 9%;
+  max-width: 40px;
+  margin: 0 2px;
+  align-items: flex-end;
+  min-width: 0;
+}
+.bar-chart button div {
+  background: linear-gradient(#9269fc, #6634df);
+  width: 100%;
+  border-radius: 6px 6px 0 0;
+}
+.bar-chart label {
+  pointer-events: none;
+  position: absolute;
+  bottom: -24px;
+  font-size: 11px;
+  color: #736e82;
+  white-space: nowrap;
+}
+.bar-chart strong {
+  position: absolute;
+  top: 45%;
+  color: #827993;
+  font-size: 13px;
+  pointer-events: none;
+  font-weight: 550;
+}
+.ring-wrap {
+  justify-content: space-around;
+  margin: 25px auto;
+}
+.ring {
+  width: 164px;
+  aspect-ratio: 1;
+  flex: none;
+  border-radius: 50%;
+  padding: 17px;
+}
+.ring > div {
+  height: 100%;
+  background: white;
+  border-radius: 50%;
+  display: grid;
+  align-content: center;
+  text-align: center;
+  color: #736e82;
+  font-size: 13px;
+}
+.ring strong {
+  margin: 0;
+}
+.legend span {
+  font-size: 14px;
+  margin: 16px 0;
+}
+.legend span:before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.legend span + span:before {
+  background: #fb9979;
+}
+.legend b {
+  margin-left: auto;
+}
+.wait-summary {
+  font-size: 14px;
+  padding: 15px 12px;
+  background: #f6f3ff;
+  border-radius: 12px;
+  color: #563b99;
+  gap: 7px;
+}
+.wait-summary b {
+  margin-left: auto;
+}
+.bottom-pair {
+  grid-template-columns: 1fr 1fr;
+}
+.event-line,
+.alert-line {
+  padding: 14px 0;
+  border-bottom: 1px solid #eeeaf4;
+  font-size: 14px;
+}
+.event-line img {
+  width: 52px;
+  height: 40px;
+  border-radius: 9px;
+  object-fit: cover;
+}
+.event-line > div,
+.alert-line b {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.meter {
+  height: 5px;
+  margin-top: 7px;
+  background: #f5f2ff;
+  border-radius: 5px;
+}
+.meter div {
+  height: 100%;
+  background: #8660ef;
+  border-radius: 5px;
+}
+.alerts {
+  max-height: 340px;
+  overflow: auto;
+}
+.alert-line em {
+  color: #aa421c;
+  background: #fff1eb;
+  padding: 4px 9px;
+  border-radius: 12px;
+  font-size: 12px;
+}
+@media (max-width: 1150px) {
+  .dash-pair {
+    grid-template-columns: 1fr 1fr;
+  }
+  .staff nav {
+    margin: 0;
+    gap: 14px;
+  }
+  .personal .wrap {
+    gap: 12px;
+  }
+  .personal nav {
+    margin: 0;
+    gap: 12px;
+  }
+  .panel {
+    padding: 18px;
+  }
+}
+@media (max-width: 950px) {
+  .metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .dash-pair {
+    grid-template-columns: 1fr;
+  }
+  .staff nav {
+    justify-content: center;
+  }
+  .ring-wrap {
+    max-width: 430px;
+  }
+}
+@media (max-width: 640px) {
+  .staff button[aria-label="Logout"] span,
+  .personal .search svg {
+    display: none;
+  }
+  .personal .search {
+    max-width: none;
+  }
+  .staff nav {
+    gap: 12px;
+    font-size: 13px;
+  }
+  .switch-view {
+    font-size: 12px;
+    padding: 9px;
+  }
+  .metrics {
+    gap: 10px;
+  }
+  .metric strong {
+    font-size: 23px;
+  }
+  .metric span {
+    font-size: 13px;
+    flex-wrap: wrap;
+  }
+  .metric svg {
+    width: 27px;
+    height: 27px;
+    padding: 5px;
+  }
+  .panel {
+    padding: 14px;
+  }
+  .muted {
+    font-size: 12px;
+  }
+  .ring {
+    width: 122px;
+    padding: 12px;
+  }
+  .ring strong {
+    font-size: 24px;
+  }
+  .overview-head {
+    flex-wrap: wrap;
+  }
+  .overview-head button {
+    font-size: 13px;
+    padding: 10px;
+  }
+  .panel h3 {
+    font-size: 16px;
+  }
+  .overview-head h2 {
+    font-size: 24px;
+  }
+  .overview-head > div:last-child {
+    gap: 6px;
+  }
+  .bar-chart label {
+    font-size: 9px;
+  }
+  .bar-chart button {
+    margin: 0 1px;
+  }
+  .legend span,
+  .wait-summary,
+  .alert-line {
+    font-size: 12px;
+  }
+  .ring-wrap,
+  .alert-line {
+    gap: 6px;
+  }
+  .personal .logo {
+    margin-right: 0;
+  }
+  .personal .wrap {
+    gap: 8px;
+  }
+  .personal .avatar {
+    padding: 6px 10px;
+  }
+  .staff .logo {
+    margin-right: 0;
+  }
+}
+@media (max-width: 380px) {
+  .staff nav {
+    font-size: 12px;
+    gap: 9px;
+  }
+  .staff .logo,
+  .personal .logo {
+    font-size: 17px;
+  }
+  .staff .logo i,
+  .personal .logo i {
+    width: 26px;
+    height: 26px;
+  }
+  .ring {
+    width: 103px;
+    padding: 10px;
+  }
+  .staff .wrap {
+    gap: 6px;
+  }
+}

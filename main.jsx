@@ -1,3 +1,4 @@
+import { Dashboard } from "./Overview.jsx";
 import { Waitlist } from "./Waitlist.jsx";
 import { Details, TicketActions, Verify } from "./Tickets.jsx";
 import { AuthPage, Ledger } from "./Portals.jsx";
@@ -65,7 +66,11 @@ function App() {
   const [user, U] = state(JSON.parse(sessionStorage.user || "null")),
     [events, E] = state([]),
     [bookings, B] = state([]),
-    [tab, T] = state("Discover"),
+    [tab, T] = state(
+      user?.admin && !location.hash.startsWith("#/events/")
+        ? "Dashboard"
+        : "Discover",
+    ),
     [modal, M] = state(""),
     [item, I] = state({}),
     [error, R] = state(""),
@@ -304,7 +309,7 @@ function App() {
           setPage("");
           if (u.admin) {
             show();
-            go("Manage");
+            go("Dashboard");
           } else
             show(
               item.id ? (item.seats ? "Book tickets" : "Join waitlist") : "",
@@ -316,16 +321,19 @@ function App() {
   if (page.startsWith("#/verify/"))
     return <Verify key={page} code={page.slice(9)} when={when} />;
   const detail = page.match(/^#\/events\/(\d+)$/);
-  const nav = [
-    "Discover",
-    "My bookings",
-    ...(user?.admin ? ["Manage", "Transactions"] : []),
-  ];
+  const staff =
+    user?.admin &&
+    !detail &&
+    ["Dashboard", "Manage", "Transactions"].includes(tab);
+  const nav = staff
+    ? ["Dashboard", "Manage", "Transactions"]
+    : ["Discover", "My bookings"];
+  const home = staff ? "Dashboard" : "Discover";
   return (
     <>
-      <header className={user?.admin ? "staff" : ""}>
+      <header className={staff ? "staff" : user?.admin ? "personal" : ""}>
         <div className="wrap flex items-center gap-6">
-          <button className="logo" onClick={() => go("Discover")}>
+          <button className="logo" onClick={() => go(home)}>
             <i />
             Event<span>Sphere</span>
           </button>
@@ -336,7 +344,7 @@ function App() {
                 className={tab === t ? "active" : ""}
                 onClick={() => go(t)}
               >
-                {t}
+                {t === "Manage" ? "Manage events" : t}
               </button>
             ))}
             {!user && (
@@ -345,31 +353,56 @@ function App() {
               </a>
             )}
           </nav>
-          <label className="search">
-            <Search />
-            <input
-              placeholder="Search events or venues"
-              value={q}
-              onChange={(e) => {
-                if (detail || tab !== "Discover") go("Discover");
-                Q(e.target.value);
-              }}
-            />
-          </label>
-          <button
-            aria-label="Saved"
-            className={tab === "Saved" ? "active" : ""}
-            onClick={() => go("Saved")}
-          >
-            <Heart />
-          </button>
-          {user ? (
+          {user?.admin && (
             <button
-              title={user.email + " • Sign out"}
-              onClick={() => session(null)}
+              className="switch-view"
+              onClick={() => go(staff ? "Discover" : "Dashboard")}
+            >
+              {staff ? "Attendee view" : "Dashboard"}
+            </button>
+          )}
+          {!staff && (
+            <>
+              <label className="search">
+                <Search />
+                <input
+                  placeholder="Search events or venues"
+                  value={q}
+                  onChange={(e) => {
+                    if (detail || tab !== "Discover") go("Discover");
+                    Q(e.target.value);
+                  }}
+                />
+              </label>
+              <button
+                aria-label="Saved"
+                className={tab === "Saved" ? "active" : ""}
+                onClick={() => go("Saved")}
+              >
+                <Heart />
+              </button>
+            </>
+          )}
+          {user && !staff && (
+            <button
+              aria-label="Profile"
+              title="Profile"
+              onClick={() => show("Profile")}
             >
               <b className="avatar">{user.email[0].toUpperCase()}</b>
+            </button>
+          )}
+          {user ? (
+            <button
+              aria-label="Logout"
+              title={user.email + " • Sign out"}
+              onClick={() => {
+                session(null);
+                go("Discover");
+              }}
+            >
               <LogOut />
+              {staff && <span>Logout</span>}
             </button>
           ) : (
             <button className="primary" onClick={() => show("Sign in")}>
@@ -413,7 +446,16 @@ function App() {
           </>
         )}
         {error && !modal && <p role="alert">{error}</p>}
-        {detail ? (
+        {staff && tab === "Dashboard" ? (
+          <Dashboard
+            api={api}
+            tick={tick}
+            go={go}
+            show={show}
+            money={money}
+            art={art}
+          />
+        ) : detail ? (
           <Details
             loaded={loaded}
             event={events.find((e) => e.id === Number(detail[1]))}
@@ -491,7 +533,9 @@ function App() {
                   ? q
                     ? "Search results"
                     : "Upcoming events"
-                  : tab}
+                  : tab === "Manage"
+                    ? "Manage events"
+                    : tab}
               </h2>
               {tab === "Manage" && (
                 <button className="primary" onClick={() => show("New event")}>
@@ -499,6 +543,16 @@ function App() {
                 </button>
               )}
             </div>
+            {tab === "Manage" && (
+              <label className="search manager-search">
+                <Search />
+                <input
+                  placeholder="Search events or venues"
+                  value={q}
+                  onChange={(e) => Q(e.target.value)}
+                />
+              </label>
+            )}
             {tab === "My bookings" ? (
               <Waitlist rows={queue} show={show} when={when} money={money} />
             ) : (
@@ -681,6 +735,16 @@ function App() {
               <X />
             </button>
             <h3>{modal}</h3>
+            {modal === "Profile" && user && (
+              <>
+                <b>{user.email}</b>
+                <p>{user.admin ? "Administrator" : "Attendee"}</p>
+                <p>
+                  {bookings.filter((b) => b.status === "confirmed").length}{" "}
+                  confirmed bookings · {queue.length} waitlist entries
+                </p>
+              </>
+            )}
             {item.id && !edit && (
               <>
                 <b>{item.name}</b>
@@ -849,6 +913,7 @@ function App() {
             {error && <p role="alert">{error}</p>}
             <button className="primary w-full mt-4" disabled={busy}>
               {{
+                Profile: "Done",
                 "Cancel booking": "Yes, cancel",
                 "Book tickets":
                   paid && item.price > 0

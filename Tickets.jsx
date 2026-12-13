@@ -85,6 +85,11 @@ export function Details({ event: e, art, book, money, when, started, loaded }) {
           >
             {started(e) ? "Started" : e.seats ? "Book tickets" : "Sold out"}
           </button>
+          {!e.seats && !started(e) && (
+            <button className="join" onClick={() => book(e)}>
+              Join waitlist
+            </button>
+          )}
           <p>
             Cancel before the event starts. Test payments are not refunded
             automatically.

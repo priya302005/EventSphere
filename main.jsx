@@ -1,3 +1,4 @@
+import { Waitlist } from "./Waitlist.jsx";
 import { Details, TicketActions, Verify } from "./Tickets.jsx";
 import { AuthPage, Ledger } from "./Portals.jsx";
 import { checkout, loadCheckout, poster } from "./checkout.js";
@@ -76,7 +77,34 @@ function App() {
     [filters, F] = state({}),
     [saved, S] = state(JSON.parse(localStorage.saved || "[]")),
     [tick, K] = state(0);
+  const [queue, setQueue] = state([]),
+    [stats, setStats] = state({});
+  useEffect(() => {
+    if (!user) return;
+    let active = true;
+    async function refresh() {
+      try {
+        const rows = await api("waitlist/me");
+        if (active) setQueue(rows);
+        if (active && user.admin && tab === "Manage") {
+          const counts = await api("admin/waitlist");
+          if (active)
+            setStats(Object.fromEntries(counts.map((r) => [r.event, r])));
+        }
+      } catch (e) {
+        if (active) R(e.message);
+      }
+    }
+    refresh();
+    const timer = setInterval(refresh, 10000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [user, tick, tab]);
   function session(u) {
+    setQueue([]);
+    setStats({});
     sessionStorage.user = JSON.stringify(u);
     U(u);
     B([]);
@@ -121,7 +149,7 @@ function App() {
       return;
     }
     M(name);
-    N(1);
+    N(e.offer ? e.tickets : 1);
   }
   useEffect(() => {
     let active = true;
@@ -155,7 +183,9 @@ function App() {
     window.scrollTo(0, 0);
   }
   function book(e) {
-    show(user ? "Book tickets" : "Sign in", e);
+    if (!e.seats && queue.some((row) => row.event === e.id))
+      return go("My bookings");
+    show(user ? (e.seats ? "Book tickets" : "Join waitlist") : "Sign in", e);
   }
   const featured = [
     events.find((e) => e.code === "ES5"),
@@ -206,17 +236,26 @@ function App() {
       if (modal === "Delete event") await api(path, null, "DELETE");
       if (modal === "Add seats")
         await api(path + "/add-seats", { seats: Number(d.seats) });
+      if (modal === "Join waitlist") {
+        await api(path + "/waitlist", { tickets: count });
+        go("My bookings");
+      }
+      if (modal === "Leave waitlist")
+        await api("waitlist/" + item.offer, null, "DELETE");
       if (modal === "Book tickets") {
         if (pending)
           throw Error("Retry your previous payment verification first.");
         if (item.price > 0 && (await api("payments/config")).enabled) {
           await loadCheckout();
-          const order = await api(path + "/order", { tickets: count });
+          const order = await api(path + "/order", {
+            tickets: count,
+            offer: item.offer,
+          });
           M("");
           const proof = await checkout(order, user.email);
           sessionStorage.setItem(pendingKey, JSON.stringify(proof));
           await verify(proof);
-        } else await api(path + "/book", { tickets: count });
+        } else await api(path + "/book", { tickets: count, offer: item.offer });
         go("My bookings");
       }
       if (modal === "Cancel booking")
@@ -266,7 +305,11 @@ function App() {
           if (u.admin) {
             show();
             go("Manage");
-          } else show(item.id ? "Book tickets" : "", item);
+          } else
+            show(
+              item.id ? (item.seats ? "Book tickets" : "Join waitlist") : "",
+              item,
+            );
         }}
       />
     );
@@ -336,6 +379,11 @@ function App() {
         </div>
       </header>
       <main className="wrap">
+        {user && tab !== "My bookings" && queue.some((w) => w.expires) && (
+          <button className="offer-banner" onClick={() => go("My bookings")}>
+            Seats reserved for you · View waitlist offers <ArrowUpRight />
+          </button>
+        )}
         {user && pending && (
           <>
             <button
@@ -451,6 +499,14 @@ function App() {
                 </button>
               )}
             </div>
+            {tab === "My bookings" ? (
+              <Waitlist rows={queue} show={show} when={when} money={money} />
+            ) : (
+              <div className="grid-count">
+                {visible.length} upcoming{" "}
+                {visible.length === 1 ? "event" : "events"}
+              </div>
+            )}
             {tab !== "My bookings" && (
               <div className="pills">
                 {Object.entries(categories).map(([c, Icon]) => (
@@ -542,6 +598,10 @@ function App() {
                           <p>
                             {e.code} · {e.seats} seats · {money(e.price)}
                           </p>
+                          <p>
+                            {stats[e.id]?.waiting || 0} waiting ·{" "}
+                            {stats[e.id]?.offered || 0} offers
+                          </p>
                           <div className="flex flex-wrap gap-3">
                             {["Edit event", "Add seats", "Delete event"].map(
                               (a) => (
@@ -553,30 +613,43 @@ function App() {
                           </div>
                         </>
                       ) : (
-                        <footer>
-                          {money(e.price)}
-                          <a className="detail-link" href={"#/events/" + e.id}>
-                            Details
-                          </a>
-                          <button
-                            className="outline"
-                            disabled={!e.seats || started(e)}
-                            onClick={() => book(e)}
-                          >
-                            {started(e)
-                              ? "Started"
-                              : e.seats
-                                ? "Book"
-                                : "Sold out"}
-                          </button>
-                        </footer>
+                        <>
+                          <footer>
+                            {money(e.price)}
+                            <a
+                              className="detail-link"
+                              href={"#/events/" + e.id}
+                            >
+                              Details
+                            </a>
+                            <button
+                              className="outline"
+                              disabled={!e.seats || started(e)}
+                              onClick={() => book(e)}
+                            >
+                              {started(e)
+                                ? "Started"
+                                : e.seats
+                                  ? "Book"
+                                  : "Sold out"}
+                            </button>
+                          </footer>
+                          {!e.seats && !started(e) && (
+                            <button className="join" onClick={() => book(e)}>
+                              {queue.some((row) => row.event === e.id)
+                                ? "View waitlist"
+                                : "Join waitlist"}
+                            </button>
+                          )}
+                        </>
                       )}
                     </div>
                   </article>
                 );
               })}
             </div>
-            {!(tab === "My bookings" ? bookings : visible).length && (
+            {!(tab === "My bookings" ? [...bookings, ...queue] : visible)
+              .length && (
               <div className="py-12 text-center">
                 Nothing here yet.
                 <button
@@ -723,16 +796,24 @@ function App() {
               field("seats", "Seats", "number", "", {
                 min: modal === "New event" ? 0 : 1,
               })}
-            {modal === "Book tickets" && (
+            {modal === "Leave waitlist" && (
+              <p>Leaving removes your place and releases any reserved seats.</p>
+            )}
+            {(modal === "Book tickets" || modal === "Join waitlist") && (
               <>
                 <p>
-                  {item.seats} available · {money(item.price)} each
+                  {modal === "Join waitlist"
+                    ? "Choose your group size. Check My bookings for a 10-minute offer when seats open. No charge to join."
+                    : item.offer
+                      ? item.tickets + " reserved for you"
+                      : item.seats + " available"}{" "}
+                  · {money(item.price)} each
                 </p>
                 <footer>
                   <button
                     type="button"
                     aria-label="Decrease"
-                    disabled={count <= 1}
+                    disabled={!!item.offer || count <= 1}
                     onClick={() => N(count - 1)}
                   >
                     <Minus />
@@ -741,12 +822,16 @@ function App() {
                   <button
                     type="button"
                     aria-label="Increase"
-                    disabled={count >= item.seats}
+                    disabled={
+                      !!item.offer ||
+                      (modal !== "Join waitlist" && count >= item.seats)
+                    }
                     onClick={() => N(count + 1)}
                   >
                     <Plus />
                   </button>
-                  Total {money(item.price * count)}
+                  {modal === "Join waitlist" ? "Estimate" : "Total"}{" "}
+                  {money(item.price * count)}
                 </footer>
               </>
             )}

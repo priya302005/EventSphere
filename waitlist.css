@@ -1,0 +1,63 @@
+.queue {
+  margin: 12px 0 36px;
+}
+.request,
+.offer-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  padding: 22px 26px;
+  background: white;
+  border: 1px solid #e7e1f8;
+  border-radius: 18px;
+  gap: 16px;
+  margin: 12px 0;
+}
+.request h3 {
+  margin: 10px 0 4px;
+}
+.request em,
+.request > div:last-child {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.reserved {
+  background: #f1faf6;
+  border-color: #bde7d5;
+}
+.reserved em {
+  color: #08774f;
+}
+.offer-banner {
+  width: 100%;
+  background: #301865;
+  color: white;
+}
+.offer-banner:hover {
+  background: #5229a2;
+  color: white;
+}
+.join {
+  margin: 12px 0 0;
+  width: 100%;
+  background: #f1ebff;
+  color: #562ac1;
+  border-radius: 22px;
+  padding: 10px;
+}
+.grid-count {
+  font-size: 14px;
+  color: #635c78;
+}
+@media (max-width: 550px) {
+  .request {
+    padding: 16px;
+  }
+  .request button {
+    font-size: 13px;
+    padding: 10px 14px;
+  }
+}

@@ -75,7 +75,7 @@ export async function payments(config, query, route, fail, confirmation) {
       if (!Number.isInteger(tickets) || tickets < 1)
         fail(400, "Choose a positive ticket quantity");
       const [event] = await query(
-        "select price,seats from events where id=$1 and starts>now()",
+        "select price,seats,starts from events where id=$1 and starts>now()",
         [id],
       );
       if (
@@ -122,7 +122,9 @@ export async function payments(config, query, route, fail, confirmation) {
         amount,
         currency: "INR",
         order_id: order.id,
-        expires: hold.expires,
+        expires: new Date(
+          Math.min(Date.parse(hold.expires), Date.parse(event.starts)),
+        ),
       };
     },
   );

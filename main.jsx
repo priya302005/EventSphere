@@ -1,3 +1,4 @@
+import { Theme, Calendar, CheckIn, Countdown, Recovery } from "./Extras.jsx";
 import { Dashboard } from "./Overview.jsx";
 import { Waitlist } from "./Waitlist.jsx";
 import { Details, TicketActions, Verify } from "./Tickets.jsx";
@@ -133,6 +134,42 @@ function App() {
     [image, setImage] = state(null);
   const pendingKey = "pending:" + user?.email;
   const pending = sessionStorage.getItem(pendingKey);
+  const holdKey = "checkout:" + user?.email;
+  const [hold, setHold] = state(() =>
+    JSON.parse(sessionStorage.getItem(holdKey) || "null"),
+  );
+  const [profile, setProfile] = state(null);
+  useEffect(() => {
+    setHold(JSON.parse(sessionStorage.getItem(holdKey) || "null"));
+    setProfile(null);
+  }, [holdKey]);
+  async function pay(order) {
+    await loadCheckout();
+    const proof = await checkout(order, user.email);
+    sessionStorage.setItem(pendingKey, JSON.stringify(proof));
+    sessionStorage.removeItem(holdKey);
+    setHold(null);
+    await verify(proof);
+  }
+  async function resume() {
+    L(true);
+    R("");
+    try {
+      await pay(hold);
+    } catch (e) {
+      R(e.message);
+    } finally {
+      L(false);
+    }
+  }
+  async function openProfile() {
+    try {
+      setProfile(await api("profile"));
+      show("Profile");
+    } catch (e) {
+      R(e.message);
+    }
+  }
   useEffect(() => {
     if (user)
       api("payments/config")
@@ -225,6 +262,7 @@ function App() {
     R("");
     const d = Object.fromEntries(new FormData(ev.target));
     try {
+      if (modal === "Profile") setProfile(await api("profile", d, "PUT"));
       if (modal === "Filters") F(d);
       if (edit)
         await api(
@@ -251,15 +289,19 @@ function App() {
         if (pending)
           throw Error("Retry your previous payment verification first.");
         if (item.price > 0 && (await api("payments/config")).enabled) {
+          if (hold && Date.parse(hold.expires) > Date.now())
+            throw Error(
+              "Resume your existing reservation or wait for it to expire.",
+            );
           await loadCheckout();
           const order = await api(path + "/order", {
             tickets: count,
             offer: item.offer,
           });
           M("");
-          const proof = await checkout(order, user.email);
-          sessionStorage.setItem(pendingKey, JSON.stringify(proof));
-          await verify(proof);
+          sessionStorage.setItem(holdKey, JSON.stringify(order));
+          setHold(order);
+          await pay(order);
         } else await api(path + "/book", { tickets: count, offer: item.offer });
         go("My bookings");
       }
@@ -297,6 +339,15 @@ function App() {
     window.addEventListener("hashchange", change);
     return () => window.removeEventListener("hashchange", change);
   }, []);
+  if (page === "#/forgot" || page.startsWith("#/reset/"))
+    return (
+      <Recovery
+        key={page}
+        api={api}
+        logout={() => session(null)}
+        token={page.split("/")[2]}
+      />
+    );
   if (!user && /^#\/(user|admin)\/(signup|login)$/.test(page))
     return (
       <AuthPage
@@ -324,9 +375,9 @@ function App() {
   const staff =
     user?.admin &&
     !detail &&
-    ["Dashboard", "Manage", "Transactions"].includes(tab);
+    ["Dashboard", "Manage", "Transactions", "Check-in"].includes(tab);
   const nav = staff
-    ? ["Dashboard", "Manage", "Transactions"]
+    ? ["Dashboard", "Manage", "Transactions", "Check-in"]
     : ["Discover", "My bookings"];
   const home = staff ? "Dashboard" : "Discover";
   return (
@@ -383,12 +434,9 @@ function App() {
               </button>
             </>
           )}
+          <Theme />
           {user && !staff && (
-            <button
-              aria-label="Profile"
-              title="Profile"
-              onClick={() => show("Profile")}
-            >
+            <button aria-label="Profile" title="Profile" onClick={openProfile}>
               <b className="avatar">{user.email[0].toUpperCase()}</b>
             </button>
           )}
@@ -412,6 +460,9 @@ function App() {
         </div>
       </header>
       <main className="wrap">
+        {user && hold && !pending && (
+          <Countdown order={hold} busy={busy} resume={resume} />
+        )}
         {user && tab !== "My bookings" && queue.some((w) => w.expires) && (
           <button className="offer-banner" onClick={() => go("My bookings")}>
             Seats reserved for you · View waitlist offers <ArrowUpRight />
@@ -446,7 +497,9 @@ function App() {
           </>
         )}
         {error && !modal && <p role="alert">{error}</p>}
-        {staff && tab === "Dashboard" ? (
+        {staff && tab === "Check-in" ? (
+          <CheckIn api={api} />
+        ) : staff && tab === "Dashboard" ? (
           <Dashboard
             api={api}
             tick={tick}
@@ -635,17 +688,30 @@ function App() {
                           <strong>
                             {e.tickets} ticket(s) · {money(e.total)}
                           </strong>
-                          {e.status === "confirmed" && !started(e) && (
-                            <TicketActions token={user.token} booking={e} />
+                          {e.checked_in && (
+                            <p>
+                              Checked in ·{" "}
+                              {new Date(e.checked_in).toLocaleString()}
+                            </p>
                           )}
-                          {!started(e) && e.status === "confirmed" && (
-                            <button
-                              className="outline mt-3"
-                              onClick={() => show("Cancel booking", e)}
-                            >
-                              Cancel booking
-                            </button>
-                          )}
+                          {e.status === "confirmed" &&
+                            !e.checked_in &&
+                            !started(e) && (
+                              <>
+                                <TicketActions token={user.token} booking={e} />
+                                <Calendar event={e} />
+                              </>
+                            )}
+                          {!started(e) &&
+                            !e.checked_in &&
+                            e.status === "confirmed" && (
+                              <button
+                                className="outline mt-3"
+                                onClick={() => show("Cancel booking", e)}
+                              >
+                                Cancel booking
+                              </button>
+                            )}
                         </>
                       ) : tab === "Manage" ? (
                         <>
@@ -738,6 +804,22 @@ function App() {
             {modal === "Profile" && user && (
               <>
                 <b>{user.email}</b>
+                <label>
+                  Display name
+                  <input
+                    name="name"
+                    maxLength={80}
+                    defaultValue={profile?.name || ""}
+                  />
+                </label>
+                <label>
+                  City
+                  <input
+                    name="city"
+                    maxLength={80}
+                    defaultValue={profile?.city || ""}
+                  />
+                </label>
                 <p>{user.admin ? "Administrator" : "Attendee"}</p>
                 <p>
                   {bookings.filter((b) => b.status === "confirmed").length}{" "}
@@ -913,7 +995,7 @@ function App() {
             {error && <p role="alert">{error}</p>}
             <button className="primary w-full mt-4" disabled={busy}>
               {{
-                Profile: "Done",
+                Profile: "Save profile",
                 "Cancel booking": "Yes, cancel",
                 "Book tickets":
                   paid && item.price > 0

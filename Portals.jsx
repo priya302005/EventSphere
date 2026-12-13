@@ -1,3 +1,4 @@
+import { Export, Theme } from "./Extras.jsx";
 import React, { useState, useEffect } from "react";
 import {
   ArrowLeft,
@@ -72,6 +73,7 @@ export function AuthPage({ page, api, done }) {
         </div>
       </div>
       <div className="entry">
+        <Theme />
         <a href="#/" className="return">
           <ArrowLeft /> Back to events
         </a>
@@ -172,6 +174,11 @@ export function AuthPage({ page, api, done }) {
               </span>
             </label>
           )}
+          {!signup && (
+            <a className="forgot" href="#/forgot">
+              Forgot password?
+            </a>
+          )}
           {error && <p role="alert">{error}</p>}
           <button disabled={busy} className="primary">
             {busy ? "Please wait…" : signup ? "Register" : "Sign in"}
@@ -226,6 +233,7 @@ export function Ledger({ api, money, tick }) {
         payment.
       </p>
       <div className="tools">
+        <Export rows={matches} />
         <input
           aria-label="Search transactions"
           placeholder="Event, email, order or payment ID"

@@ -26,19 +26,21 @@ export async function loadCheckout() {
     document.head.append(script);
   });
 }
-export function checkout(order, email) {
+export function checkout({ expires, ...order }, email) {
+  const seconds = Math.floor((Date.parse(expires) - Date.now()) / 1000);
+  if (seconds < 1) throw Error("Reservation expired");
   return new Promise((resolve, reject) => {
     const form = new window.Razorpay({
       ...order,
       name: "EventSphere",
       prefill: { email },
       theme: { color: "#6939ed" },
-      timeout: 480,
+      timeout: seconds,
       handler: resolve,
       modal: {
         ondismiss: () =>
           reject(
-            Error("Checkout closed. Unpaid seats return within 10 minutes."),
+            Error("Checkout closed. Resume before the reservation expires."),
           ),
       },
     });

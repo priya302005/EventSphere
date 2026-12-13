@@ -194,9 +194,11 @@ export function Verify({ code, when }) {
           <h2>
             {ticket.valid
               ? "Valid ticket"
-              : ticket.status === "cancelled"
-                ? "Ticket cancelled"
-                : "Event started"}
+              : ticket.checked_in
+                ? "Already checked in"
+                : ticket.status === "cancelled"
+                  ? "Ticket cancelled"
+                  : "Event started"}
           </h2>
           <h3>{ticket.name}</h3>
           <p>{when(ticket)} IST</p>

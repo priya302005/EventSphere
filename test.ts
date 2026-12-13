@@ -147,11 +147,12 @@ test("checkout enforces ownership, amount, signature, capture and idempotency", 
     await post("events/1/book", { tickets: 2 }).expect(402);
     await post("events/1/order", { tickets: 3 }).expect(200);
     await post("events/1/order", { tickets: 1 }).expect(409);
+    const entry=(await post("events/1/waitlist",{tickets:2}).expect(200)).body;
     await service.db.query(
       "update holds set expires=now()-interval '1 minute'",
     );
     const order = (
-      await post("events/1/order", { tickets: 2, amount: 1 }).expect(200)
+      await post("events/1/order", { tickets: 2, amount: 1, offer:entry.id }).expect(200)
     ).body;
     assert.equal(order.amount, 4000);
     const proof = {
@@ -257,3 +258,46 @@ test("event details and private PDF tickets with unique, revocable QR codes", as
   await call("get", path, user).expect(409);
   await api.get("/ticket/unknown").expect(404);
 });
+test('waitlist offers seats to first fitting party, prevents theft and double claims',async()=>{
+ const e=(await call('post','events',other,{...event,code:'QUEUE',seats:1})).body
+ const path='events/'+e.id
+ const b=(await call('post',path+'/book',other,{tickets:1})).body
+ const join=(who,tickets)=>call('post',path+'/waitlist',who,{tickets})
+ await join(user,0).expect(400)
+ await join(user,2).expect(200)
+ await join(user,2).expect(409)
+ await join(other,1).expect(200)
+ await call('post','bookings/'+b.id+'/cancel',other).expect(200)
+ const list=async who=>(await call('get','waitlist/me',who).expect(200)).body
+ const [offer]=await list(other)
+ assert.ok(offer.expires)
+ assert.equal((await list(user))[0].expires,null)
+ await call('post',path+'/book',user,{tickets:1}).expect(409)
+ const claim=who=>call('post',path+'/book',who,{tickets:1,offer:offer.id})
+ await claim(user).expect(409)
+ assert.deepEqual((await Promise.all([claim(other),claim(other)])).map(r=>r.status).sort(),[200,409])
+ await call('post',path+'/add-seats',other,{seats:2}).expect(200)
+ assert.ok((await list(user))[0].expires)
+ await join(other,1).expect(200)
+ await db.query("update waitlist set expires=now()-interval '1 minute' where expires is not null")
+ const [next]=await list(other)
+ assert.ok(next.expires)
+ await call('delete','waitlist/'+next.id,user).expect(404)
+ await call('delete','waitlist/'+next.id,other).expect(200)
+ assert.equal((await db.query('select seats from events where id=$1',[e.id])).rows[0].seats,2)
+ await join(user,1).expect(409)
+})
+test('demo catalog upgrades once to 50 distinct events without resetting inventory',async()=>{
+ const {seed}=await import('./catalog.ts')
+ const service=await create(undefined,null)
+ try{
+ await seed(service.db)
+ const rows=async()=> (await request(service.app).get('/preview')).body
+ const all=await rows()
+ assert.equal(new Set(all.map(e=>e.code)).size,50)
+ await service.db.query("update events set seats=17 where code='ES0'")
+ await seed(service.db)
+ assert.equal((await rows()).length,50)
+ assert.equal((await rows()).find(e=>e.code==='ES0').seats,17)
+ }finally{await service.db.close()}
+})
